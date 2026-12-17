@@ -63,7 +63,10 @@ describe("Lumiverse mapping", () => {
   test("provider kind and codec", () => {
     expect(generationProviderFromLumiverse("novelai")).toBe("novelai");
     expect(generationProviderFromLumiverse("comfyui")).toBe("comfy-ui");
-    expect(generationProviderFromLumiverse("swarmui")).toBeNull();
+    // Fork change: any other provider (perchance, swarmui, openai, ...) uses the flat-prompt path.
+    expect(generationProviderFromLumiverse("swarmui")).toBe("comfy-ui");
+    expect(generationProviderFromLumiverse("perchance")).toBe("comfy-ui");
+    expect(generationProviderFromLumiverse("")).toBeNull();
     expect(promptCodecForProvider("novelai")).toBe("novelai-structured");
     expect(promptCodecForProvider("comfy-ui")).toBe("anima-flat");
     expect(normalizeConfig({ image: { provider: "comfyui" } }).runtime.generationProvider).toBe("comfy-ui");
@@ -73,7 +76,7 @@ describe("Lumiverse mapping", () => {
     expect(normalizeConfig({ runtime: { generationProvider: "generic" } }).runtime.generationProvider).toBe("novelai");
     expect(normalizeConfig({ runtime: { generationProvider: "chan-server", comfyuiTransport: "chan-server-nai", chanServerRequestUrl: "u" } }).runtime.generationProvider).toBe("novelai");
     const stored = normalizeConfig({ image: { provider: "swarmui", connectionId: "sw" }, runtime: { generationProvider: "generic" } });
-    expect(stored.runtime.generationProvider).toBe("novelai");
+    expect(stored.runtime.generationProvider).toBe("comfy-ui");
     expect(stored.image).toMatchObject({ provider: "swarmui", connectionId: "sw" });
     expect(stored.runtime).not.toHaveProperty("chanServerRequestUrl");
   });

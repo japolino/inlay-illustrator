@@ -369,11 +369,11 @@ describe("image service", () => {
     const s2 = setup({ image: { connectionId: "comfy" } });
     await expect(s2.images.generate({ purpose: "outfit", prompt: "p", negativePrompt: "", width: 512, height: 512, comfy: { sourceImage: { data: "QQ==", mimeType: "image/png" } } })).rejects.toMatchObject({ error: { code: "unsupported" } });
     expect(s2.fake.imageGenCalls).toHaveLength(0);
-    // The port's former "generic" providers were removed: a connection of another provider is refused clearly.
+    // Fork change: a connection of another provider is accepted and goes through the flat-prompt (comfy-ui) path.
     const s3 = setup({ image: { connectionId: "oa" } });
-    await expect(s3.images.generate({ purpose: "test", prompt: "p", negativePrompt: "n", width: 1024, height: 1024 })).rejects.toMatchObject({ error: { code: "unsupported", detailCode: "IMAGE_PROVIDER_UNSUPPORTED" } });
-    await expect(s3.images.resolveTarget()).rejects.toMatchObject({ error: { code: "unsupported" } });
-    expect(s3.fake.imageGenCalls).toHaveLength(0);
+    await s3.images.generate({ purpose: "test", prompt: "p", negativePrompt: "n", width: 1024, height: 1024 });
+    expect(s3.fake.imageGenCalls).toHaveLength(1);
+    expect((await s3.images.resolveTarget()).generationProvider).toBe("comfy-ui");
   });
 
   test("delete, connection list, models, connection test", async () => {
@@ -383,8 +383,8 @@ describe("image service", () => {
     const list = await images.listConnections();
     expect(list.find((c) => c.id === "comfy")).toMatchObject({ generationProvider: "comfy-ui", promptCodec: "anima-flat" });
     expect(list.find((c) => c.id === "nai")).toMatchObject({ isDefault: true, generationProvider: "novelai" });
-    // Other providers are listed but marked unsupported (the settings page does not offer them).
-    expect(list.find((c) => c.id === "oa")).toMatchObject({ generationProvider: null, promptCodec: null });
+    // Fork change: other providers are listed and use the flat-prompt codec.
+    expect(list.find((c) => c.id === "oa")).toMatchObject({ generationProvider: "comfy-ui", promptCodec: "anima-flat" });
     fake.imageModels.nai = [{ id: "nai-diffusion-5-full", label: "V5" }];
     expect((await images.listModels("nai")).map((m) => m.id)).toEqual(["nai-diffusion-4-5-full", "nai-diffusion-5-full"]);
     expect(await images.testConnection("nai")).toMatchObject({ ok: true });
