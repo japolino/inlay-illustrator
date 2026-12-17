@@ -134,12 +134,16 @@ export const PROVIDER_CAPABILITIES: Readonly<Record<GenerationProvider, Provider
   novelai: { label: "NovelAI", referenceUiMode: "full", outfitImageGeneration: "enabled", promptCodecId: "novelai-structured" },
   "comfy-ui": { label: "ComfyUI", referenceUiMode: "full", outfitImageGeneration: "enabled", promptCodecId: "anima-flat" },
 });
-/** Lumiverse image-gen provider id -> AM generation provider; null for every other provider (not supported). */
+/**
+ * Lumiverse image-gen provider id -> AM generation provider. FORK CHANGE: every non-NovelAI provider (perchance, openai,
+ * sdapi, ...) is treated as "comfy-ui", i.e. the flat-prompt path; Lumiverse maps the generic parameters per provider.
+ * Returns null only for an empty / missing provider id.
+ */
 export function generationProviderFromLumiverse(providerId: unknown): GenerationProvider | null {
   const id = trimString(providerId).toLowerCase();
   if (id === "novelai") return "novelai";
-  if (id === "comfyui" || id === "comfy-ui") return "comfy-ui";
-  return null;
+  if (!id) return null;
+  return "comfy-ui";
 }
 export function promptCodecForProvider(provider: GenerationProvider): PromptCodecId {
   return PROVIDER_CAPABILITIES[provider].promptCodecId;
