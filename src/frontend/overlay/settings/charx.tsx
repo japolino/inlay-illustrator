@@ -228,7 +228,7 @@ export function CharxSettingsPage({ scope }: { scope: CharxScope }) {
 
   const marker = (key: keyof EffectiveCharxSettings) =>
     dirtyFields.has(PATCH_FIELD[key]) ? <Badge tone="primary" className="px-1.5 text-3xs" title={X.overrideBadgeTitle}>{X.overrideBadge}</Badge> : null;
-  const anima = promptCodecForProvider((config.image.provider ? generationProviderFromLumiverse(config.image.provider) : null) ?? config.runtime.generationProvider) === "anima-flat";
+  const anima = promptCodecForProvider((config.image.provider ? generationProviderFromLumiverse(config.image.provider, config.image.allowOtherProviders) : null) ?? config.runtime.generationProvider) === "anima-flat";
   const positiveField: PromptField = anima ? "animaPositivePrompt" : "fixedPositivePrompt";
   const negativeField: PromptField = anima ? "animaNegativePrompt" : "negativePrompt";
   const metadataState = sourceMetadataState(workspace?.metadataAvailability);

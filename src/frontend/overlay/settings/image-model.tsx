@@ -70,14 +70,14 @@ export function ImageModelSettingsPage() {
   if (!config) return <SettingsFrame section="image-model" title={PAGE_TITLES["image-model"]} actions={actions}><LoadingBox /></SettingsFrame>;
 
   // null: the connection's provider is not NovelAI or ComfyUI (not supported since the generic providers were removed).
-  const kind = generationProviderFromLumiverse(resolved?.provider ?? config.image.provider);
+  const kind = generationProviderFromLumiverse(resolved?.provider ?? config.image.provider, config.image.allowOtherProviders);
   const codec = kind ? promptCodecForProvider(kind) : null;
   const connectionOptions: SelectOption[] = [
     { value: "", label: resolved && !config.image.connectionId ? `${C.connectionDefault} (${resolved.name})` : C.connectionDefault },
     // Only NovelAI and ComfyUI connections are offered; a selected unsupported one stays listed below as an existing value.
-    ...list.filter((c) => c.generationProvider).map((c) => ({ value: c.id, label: `${c.name} · ${c.provider}${c.model ? ` · ${c.model}` : ""}` }))
+    ...list.filter((c) => generationProviderFromLumiverse(c.provider, config.image.allowOtherProviders)).map((c) => ({ value: c.id, label: `${c.name} · ${c.provider}${c.model ? ` · ${c.model}` : ""}` }))
   ];
-  if (config.image.connectionId && !list.some((c) => c.id === config.image.connectionId && c.generationProvider)) connectionOptions.push({ value: config.image.connectionId, label: C.existingValue(config.image.connectionId) });
+  if (config.image.connectionId && !list.some((c) => c.id === config.image.connectionId && generationProviderFromLumiverse(c.provider, config.image.allowOtherProviders))) connectionOptions.push({ value: config.image.connectionId, label: C.existingValue(config.image.connectionId) });
   const listed = models.data?.models ?? [];
   const modelList = listed.length || kind !== "novelai" ? listed : NOVELAI_MODELS.map((m) => ({ id: m.value, label: m.label }));
   const modelOptions: SelectOption[] = [{ value: "", label: C.connectionModel(resolved?.model ?? "") }, ...modelList.map((m) => ({ value: m.id, label: m.label || m.id }))];
@@ -105,7 +105,7 @@ export function ImageModelSettingsPage() {
     <SettingsFrame section="image-model" title={PAGE_TITLES["image-model"]} actions={actions} banner={<ErrorBanner message={form.error} />} className="gap-8">
       <div class="grid min-w-0 grid-cols-2 gap-3 mobile:grid-cols-1" role="radiogroup" aria-label={I.connectionGroup} data-image-generation-provider-selector="">
         {PROVIDER_KINDS.map((option) => {
-          const first = list.find((c) => generationProviderFromLumiverse(c.provider) === option.value);
+          const first = list.find((c) => generationProviderFromLumiverse(c.provider, config.image.allowOtherProviders) === option.value);
           return (
             <ChoiceCard key={option.value} selected={kind === option.value} label={I.providerKinds[option.value].label} description={I.providerKinds[option.value].description}
               gradient={option.gradient} disabled={!first && kind !== option.value}
@@ -141,6 +141,9 @@ export function ImageModelSettingsPage() {
             </div>
           </Column>
         </Columns>
+        <LabeledCheckbox label={I.allowOtherProviders} checked={config.image.allowOtherProviders} background="promptField" className="h-9 w-full"
+          onCheckedChange={(checked) => void form.apply({ image: { allowOtherProviders: checked } })} />
+        <p class="text-xs leading-relaxed text-muted-foreground">{I.allowOtherProvidersHint}</p>
       </Card>
       {kind === "novelai" ? <NovelAIBox form={form} config={config} model={config.image.model || resolved?.model || ""} /> : null}
       {kind === "comfy-ui" ? <ComfyBox form={form} config={config} /> : null}

@@ -282,8 +282,10 @@ export const IMAGE_LABELS = {
   timeoutAria: "Image generation timeout (s)", // Comfy UI 생성 제한 시간(초)
   characterReference: "Enable character reference", // 레퍼런스 활성화
   outfitReference: "Enable outfit reference",
+  allowOtherProviders: "Allow other providers",
+  allowOtherProvidersHint: "Lets connections that are not NovelAI or ComfyUI (e.g. Perchance, OpenAI-compatible) generate images with a plain prompt. Seed, size and negative prompt are passed on as generic parameters; reference images need ComfyUI.",
   unsupportedBox: "Unsupported connection", // (port)
-  unsupportedNote: "This connection's provider is not supported. Inlay Illustrator generates images with NovelAI or ComfyUI connections only: select one above."
+  unsupportedNote: "This connection's provider is not supported. Inlay Illustrator generates images with NovelAI or ComfyUI connections only: select one above, or turn on \"Allow other providers\" in this card."
 } as const;
 
 /* ---------------------------------------------------------------------------------------------- */

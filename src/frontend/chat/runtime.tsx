@@ -310,7 +310,7 @@ function useExecutionSettings(app: AppController, config: InlayConfig) {
     // Unmounted within the debounce (overlay opened, chat switched, ...): save now instead of dropping the pick.
     if (queued.current) void persistRef.current(queued.current);
   }, []);
-  const provider = (config.image.provider ? generationProviderFromLumiverse(config.image.provider) : null) ?? config.runtime.generationProvider;
+  const provider = (config.image.provider ? generationProviderFromLumiverse(config.image.provider, config.image.allowOtherProviders) : null) ?? config.runtime.generationProvider;
   const seed = needsSeed && source?.characterId === characterId ? source.settings : null;
   const view = executionView(pending ? { ...config.runtime, analysisExecution: pending } : config.runtime, seed, COUNT_LABELS.resolutionAuto);
   const persist = async (next: Required<AnalysisExecution>) => {
