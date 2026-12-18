@@ -493,10 +493,10 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
   }
 
   function targetOf(config: InlayConfig, info: ConnectionInfo, modelOverride?: string): ResolvedImageTarget {
-    const generationProvider = generationProviderFromLumiverse(info.provider);
-    // Only NovelAI and ComfyUI connections are supported (AM 0.9.90 providers; the port's generic providers were removed).
+    const generationProvider = generationProviderFromLumiverse(info.provider, config.image.allowOtherProviders);
+    // NovelAI and ComfyUI connections are always supported; other providers only with `image.allowOtherProviders` (flat-prompt path).
     if (!generationProvider)
-      fail("unsupported", `The image connection "${info.name || info.id}" uses the ${info.provider || "unknown"} provider, which is not supported. Select a NovelAI or ComfyUI connection in the image model settings.`, {
+      fail("unsupported", `The image connection "${info.name || info.id}" uses the ${info.provider || "unknown"} provider, which is not supported. Select a NovelAI or ComfyUI connection, or turn on "Allow other providers" in the image model settings.`, {
         messageKo: "지원하지 않는 이미지 연결입니다. 이미지 모델 설정에서 NovelAI 또는 ComfyUI 연결을 선택하세요.",
         detailCode: "IMAGE_PROVIDER_UNSUPPORTED",
         retryable: false,
@@ -686,10 +686,11 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
 
     async listConnections() {
       try {
+        const allowOther = (await deps.loadConfig()).image?.allowOtherProviders === true;
         return asArray(await host.imageGen.listConnections(userId))
           .map(toInfo)
           .map((c): ImageConnectionSummary => {
-            const generationProvider = generationProviderFromLumiverse(c.provider);
+            const generationProvider = generationProviderFromLumiverse(c.provider, allowOther);
             return { id: c.id, name: c.name, provider: c.provider, model: c.model, isDefault: c.isDefault, generationProvider, promptCodec: generationProvider ? promptCodecForProvider(generationProvider) : null };
           });
       } catch (error) {

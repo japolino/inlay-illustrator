@@ -64,6 +64,14 @@ describe("Lumiverse mapping", () => {
     expect(generationProviderFromLumiverse("novelai")).toBe("novelai");
     expect(generationProviderFromLumiverse("comfyui")).toBe("comfy-ui");
     expect(generationProviderFromLumiverse("swarmui")).toBeNull();
+    // Opt-in: other providers use the flat-prompt path only when allowOther is set; an empty id is never accepted.
+    expect(generationProviderFromLumiverse("perchance", true)).toBe("comfy-ui");
+    expect(generationProviderFromLumiverse("perchance", false)).toBeNull();
+    expect(generationProviderFromLumiverse("", true)).toBeNull();
+    expect(generationProviderFromLumiverse("novelai", true)).toBe("novelai");
+    expect(normalizeConfig({}).image.allowOtherProviders).toBe(false);
+    expect(normalizeConfig({ image: { allowOtherProviders: true, provider: "perchance" } }).runtime.generationProvider).toBe("comfy-ui");
+    expect(normalizeConfig({ image: { allowOtherProviders: "yes", provider: "perchance" } }).image.allowOtherProviders).toBe(false);
     expect(promptCodecForProvider("novelai")).toBe("novelai-structured");
     expect(promptCodecForProvider("comfy-ui")).toBe("anima-flat");
     expect(normalizeConfig({ image: { provider: "comfyui" } }).runtime.generationProvider).toBe("comfy-ui");

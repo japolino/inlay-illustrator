@@ -134,12 +134,15 @@ export const PROVIDER_CAPABILITIES: Readonly<Record<GenerationProvider, Provider
   novelai: { label: "NovelAI", referenceUiMode: "full", outfitImageGeneration: "enabled", promptCodecId: "novelai-structured" },
   "comfy-ui": { label: "ComfyUI", referenceUiMode: "full", outfitImageGeneration: "enabled", promptCodecId: "anima-flat" },
 });
-/** Lumiverse image-gen provider id -> AM generation provider; null for every other provider (not supported). */
-export function generationProviderFromLumiverse(providerId: unknown): GenerationProvider | null {
+/**
+ * Lumiverse image-gen provider id -> AM generation provider. Every other provider is not supported (null) unless
+ * `allowOther` (the `image.allowOtherProviders` setting) is on: then it uses the flat-prompt "comfy-ui" path.
+ */
+export function generationProviderFromLumiverse(providerId: unknown, allowOther = false): GenerationProvider | null {
   const id = trimString(providerId).toLowerCase();
   if (id === "novelai") return "novelai";
   if (id === "comfyui" || id === "comfy-ui") return "comfy-ui";
-  return null;
+  return allowOther && id ? "comfy-ui" : null;
 }
 export function promptCodecForProvider(provider: GenerationProvider): PromptCodecId {
   return PROVIDER_CAPABILITIES[provider].promptCodecId;
@@ -426,6 +429,8 @@ export interface ImageGenerationSettings {
   model: string;
   /** ComfyUI: saved workflow id passed as `parameters.workflow_id`; "" = host active workflow. */
   comfyuiWorkflowId: string;
+  /** Opt-in: also accept connections of other providers (perchance, openai, ...) via the flat-prompt (comfy-ui) path. */
+  allowOtherProviders: boolean;
   /** Extra provider parameters merged into every request (passthrough). */
   parameters: Record<string, unknown>;
 }
@@ -604,7 +609,7 @@ export function createDefaultConfig(): InlayConfig {
       characterPrompts: [],
       negativePrompt: "",
     },
-    image: { connectionId: "", provider: "", model: "", comfyuiWorkflowId: "", parameters: {} },
+    image: { connectionId: "", provider: "", model: "", comfyuiWorkflowId: "", allowOtherProviders: false, parameters: {} },
     animaArtists: createDefaultAnimaArtists(),
     characterPrompt: {
       overwriteExistingPrompts: false,
@@ -836,6 +841,7 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
       (hasOwn(input, "image") ? "" : trimString(asRecord(input.runtime).generationProvider) === "novelai" ? "novelai" : trimString(asRecord(input.runtime).generationProvider) === "comfy-ui" ? "comfyui" : ""),
     model: trimString(imageIn.model) || legacyModel,
     comfyuiWorkflowId: trimString(imageIn.comfyuiWorkflowId),
+    allowOtherProviders: imageIn.allowOtherProviders === true,
     parameters: isPlainObject(imageIn.parameters) ? (jsonClone(imageIn.parameters) as Record<string, unknown>) : {},
   };
 
@@ -893,7 +899,7 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
     generationAutoRetryCount: Math.max(0, Math.min(10, Math.floor(Number(rt.generationAutoRetryCount ?? 5) || 0))),
     nsfwAlwaysEnabled: rt.nsfwAlwaysEnabled === true,
     // AM `aN`: unsupported or removed providers ("generic", "chan-server") fall back to NovelAI.
-    generationProvider: generationProviderFromLumiverse(image.provider) ?? DEFAULT_GENERATION_PROVIDER,
+    generationProvider: generationProviderFromLumiverse(image.provider, image.allowOtherProviders) ?? DEFAULT_GENERATION_PROVIDER,
     novelaiCallMode: "sequential",
     novelaiParallelIntervalSec: clampInt(rt.novelaiParallelIntervalSec, 0, 0, 30),
     chatImageWidthPercent: clampInt(rt.chatImageWidthPercent, 70, 30, 100),

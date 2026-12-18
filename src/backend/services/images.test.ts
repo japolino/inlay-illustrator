@@ -376,6 +376,18 @@ describe("image service", () => {
     expect(s3.fake.imageGenCalls).toHaveLength(0);
   });
 
+  test("allowOtherProviders: other providers are refused by default and use the flat-prompt path when enabled", async () => {
+    const off = setup({ image: { connectionId: "oa" } });
+    await expect(off.images.generate({ purpose: "test", prompt: "p", negativePrompt: "n", width: 1024, height: 1024 })).rejects.toMatchObject({ error: { code: "unsupported", detailCode: "IMAGE_PROVIDER_UNSUPPORTED" } });
+    expect(off.fake.imageGenCalls).toHaveLength(0);
+    expect((await off.images.listConnections()).find((c) => c.id === "oa")).toMatchObject({ generationProvider: null, promptCodec: null });
+    const on = setup({ image: { connectionId: "oa", allowOtherProviders: true } });
+    await on.images.generate({ purpose: "test", prompt: "p", negativePrompt: "n", width: 1024, height: 1024 });
+    expect(on.fake.imageGenCalls).toHaveLength(1);
+    expect((await on.images.resolveTarget()).generationProvider).toBe("comfy-ui");
+    expect((await on.images.listConnections()).find((c) => c.id === "oa")).toMatchObject({ generationProvider: "comfy-ui", promptCodec: "anima-flat" });
+  });
+
   test("delete, connection list, models, connection test", async () => {
     const { fake, images } = setup();
     fake.addImage({ id: "x" });
