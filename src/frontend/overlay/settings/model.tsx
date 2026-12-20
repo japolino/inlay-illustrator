@@ -1,10 +1,11 @@
 /** Model settings page (Asset Maid `axt` panel "model" 143574, message test `K0t` 142288, JEV `B0t` 142469). */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { DEFAULT_JEV_MODEL, THINKING_LEVELS, type InlayConfig, type ReasoningMode, type ThinkingLevel } from "../../../shared/contract/config.js";
+import { BEAT_TYPES, DEFAULT_JEV_MODEL, THINKING_LEVELS, type InlayConfig, type ReasoningMode, type ThinkingLevel } from "../../../shared/contract/config.js";
 import type { DecisionConnectionSummary, LlmConnectionSummary, RpcError } from "../../../shared/contract/rpc.js";
 import { useApp, useAppState, useRpcQuery } from "../../state/app-state.js";
 import { toRpcError } from "../../rpc/client.js";
 import { Button, IconButton, Select, StopIcon, Switch, TextArea, TextField, cn, type SelectOption } from "../ui/index.js";
+import { guidelineName } from "../atelier/model.js";
 import { useConfigForm } from "./config-form.js";
 import { AlertCircleIcon, CopyIcon, PlugIcon, ResetIcon, SendIcon, SpinnerIcon } from "./icons.js";
 import { COMMON_LABELS as C, MODEL_LABELS as M, PAGE_TITLES } from "./labels.js";
@@ -46,6 +47,11 @@ export function ModelSettingsPage() {
   const resolved = list.find((c) => c.id === connectionId) ?? (connectionId ? undefined : list.find((c) => c.isDefault));
   const models = useRpcQuery("connections.listLlmModels", resolved ? { connectionId: resolved.id } : null);
 
+  const menu = useAppState((s) => s.atelier?.directionMenu);
+  useEffect(() => {
+    if (app.state.atelierState === "idle") void app.loadAtelier();
+  }, [app]);
+  const guidelines = (menu?.options ?? []).filter((o) => o.outputMode !== "comic");
   const decisionConnections = useRpcQuery("connections.listDecision", {});
   const decisionList = decisionConnections.data?.connections ?? [];
   const jevConnectionId = config?.jevConnection.connectionId ?? "";
@@ -172,6 +178,38 @@ export function ModelSettingsPage() {
             </Field>
           </Column>
         </Columns>
+        <Field label="Automatic scene direction · V6">
+          <Switch aria-label="Automatic scene direction" checked={!!config.jevConnection.autoDirection}
+            onCheckedChange={(autoDirection) => void form.apply({ jevConnection: { autoDirection } })} />
+        </Field>
+        <p class="text-xs text-muted-foreground">
+          Auto sends nearby paragraphs to JEV to choose a direction for each beat. This works independently of character selection.
+          Choose a manual style in chat to turn it off. If JEV is unavailable, the last manual style applies.
+        </p>
+        {config.jevConnection.autoDirection && (
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Cinematic prompts for Anima">
+              <Switch aria-label="Cinematic prompts for Anima" checked={config.jevConnection.cinematicAnima !== false}
+                onCheckedChange={(cinematicAnima) => void form.apply({ jevConnection: { cinematicAnima } })} />
+            </Field>
+            <p class="text-xs text-muted-foreground">
+              Ask the analyzer to write each frame around one moment, keeping only visible details.
+              Uses one extra call per group of up to five ComfyUI shots. Original prompts remain available if the call fails.
+            </p>
+            {BEAT_TYPES.map((beat) => {
+              const label = beat[0]!.toUpperCase() + beat.slice(1);
+              const selected = config.jevConnection.beatGuidelines?.[beat] ?? "";
+              return (
+                <Field key={beat} label={label}>
+                  <Select aria-label={label + " direction"} value={guidelines.some((g) => g.value === selected) ? selected : ""}
+                    options={[{ value: "", label: "Built-in · " + label }, ...guidelines.map((g) => ({ value: g.value, label: guidelineName("scene", g.value, g.label || g.shortLabel) }))]}
+                    onValueChange={(id) => void form.apply({ jevConnection: { beatGuidelines: { [beat]: id } } })} />
+                </Field>
+              );
+            })}
+            <p class="text-xs text-muted-foreground sm:col-span-2">Each beat gets its own Atelier instructions and system rules. Missing styles use the built-in direction. Comic layouts stay manual.</p>
+          </div>
+        )}
         <div class="flex flex-wrap items-center gap-3">
           <Button variant="subtle" size="sm" disabled={jevTest.status === "loading"} onClick={() => void runJevTest()}>
             {jevTest.status === "loading" ? <SpinnerIcon className="size-3.5" /> : <PlugIcon className="size-3.5" />}

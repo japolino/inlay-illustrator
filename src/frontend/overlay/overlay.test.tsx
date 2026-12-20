@@ -271,9 +271,13 @@ describe("overlay open options", () => {
     await app.selectCharacter("char-a");
     const controller = createOverlayController(fakeCtx({ calls: [], visible: [] }), { store: new FrontendStore(), app, doc });
     controller.open({ tab: "prompts", characterId: "char-b" });
-    for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    const selectedTab = () => doc.querySelector('[data-workspace-header] [role="tab"][aria-selected="true"]')?.textContent;
+    const deadline = Date.now() + 1500;
+    while ((app.state.selectedCharacterId !== "char-b" || selectedTab() !== "Prompts") && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     expect(app.state.selectedCharacterId).toBe("char-b");
-    expect(doc.querySelector('[data-workspace-header] [role="tab"][aria-selected="true"]')?.textContent).toBe("Prompts");
+    expect(selectedTab()).toBe("Prompts");
     controller.destroy();
   });
 

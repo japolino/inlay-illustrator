@@ -40,6 +40,51 @@ The count toggle above the composer sets how many images a message gets. Its exp
 illustrates the latest reply (or rerolls it when it has images). The drawer tab sets the screen corner of the toggle and
 its toast stack.
 
+## V6 automatic direction and progressive images
+
+Choose **Auto · JEV (V6)** from the scene menu in the count panel. This is opt-in and applies across chats.
+It sends excerpts around candidate paragraph gaps to the configured Lumiverse decision connection.
+JEV identifies each beat independently of the existing character roster setting. The analyzer chooses which gaps to
+illustrate and receives the corresponding directions, plus framing cues from up to three preceding illustrations on
+the active chat path.
+
+In **Settings → Model**, map Everyday, Intimacy, Tension, Confrontation, Action, Impact, Reaction, Spectacle and Aftermath to your own Atelier illustration
+guidelines or leave the built-in choices. For a two-style setup, map Everyday and Intimacy to a quiet style, and
+Action and Spectacle to a dynamic one. Tension can keep its built-in direction. A missing mapping uses the built-in
+direction. If JEV fails, the run uses your last manual style. Selecting a manual style in chat turns Auto off.
+V6 applies each guideline’s system rules to its own shots. A first-person shot can require the persona’s hands
+while the next shot shows their face. The cast, outfits and image count stay shared. Split analysis and retries
+keep the original slot assignments. Comic layouts stay manual. V6 is the direction layer and works with the existing
+V5 analyzer and image providers.
+
+With Auto and the ComfyUI Anima format, **Cinematic prompts for Anima** uses the configured analysis
+connection for one additional request per group of up to five eligible shots. It sends the selected
+passages, nearby context, framing cues and visible cast notes to compose each frame. The shot stays
+at its original paragraph. Guidelines with system rules keep their original prompts. A failed request
+or malformed shot keeps its original prompt and shows a warning. Turn this option off in **Settings → Model**
+to skip the extra requests. Manual direction and NovelAI don't use this pass.
+
+Confrontation establishes the gap between opponents. Impact asks for contact and a visible consequence.
+Reaction isolates the response. Aftermath returns to the changed setting. Spectacle handles changes of scale,
+and Tension handles anticipation. During a run the director can reuse a character's visible appearance
+tags across shots with the same form and outfit. Cropped views can retain only the visible details.
+This is text conditioning. It cannot guarantee the same face or exact contact geometry in every render.
+
+To match the widescreen studies, set a custom size of 1280 × 720 in the ComfyUI profile, use Euler with
+the simple scheduler, 24 steps and CFG 4, and set the Anima positive prefix to
+`masterpiece, best quality, very aesthetic, anime screencap, scenery, cinematic lighting`.
+
+For ComfyUI workflows with a mapped InlayMix3 prefix, start an Anima artist title with [Full] followed by a space to
+replace the matching default style with the preset's full prompt. Include quality and LoRA tags in that preset.
+Ordinary artist entries still add to the default style.
+
+With automatic generation, single analysis and a fixed count on ComfyUI, the opening illustration
+can start while a new reply streams. Inlay checks the opening against the finished reply before reuse.
+After a reply finishes, each planned batch reserves space between paragraphs. Finished pictures appear as they
+arrive. Reading position follows the visible paragraph, or the bottom if you were already there. On renderers
+without paragraph boundaries, previews may appear at the end of the message. The extension saves the results to
+history and writes the illustrated reply once per attempt. Cancelling removes temporary frames.
+
 ## Known gaps
 
 - Unique tag search (Danbooru) and community preset sharing are not available.

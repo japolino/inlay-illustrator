@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { setEngineEnv } from "../../engine/index.js";
 import { seededEnv } from "../../engine/testing/env.js";
 import type { LlmCompleteRequest } from "../services/types.js";
-import { PRESET_FORMAT } from "../../shared/contract/index.js";
+import { PRESET_FORMAT, fixedCountPolicy, type GenerationJobSnapshot } from "../../shared/contract/index.js";
 import { atelierServiceOf } from "../services/atelier.js";
 import { cleanMessageContent } from "./markup.js";
 import { createPipelineModule } from "./index.js";
@@ -18,7 +18,7 @@ function scriptedV5Analyzer(request: LlmCompleteRequest): string {
   const last = request.messages[request.messages.length - 1]!;
   const text = typeof last.content === "string" ? last.content : last.content.map((p) => (p.type === "text" ? p.text : "")).join("");
   const json = JSON.parse(text.slice(text.indexOf("{")));
-  const slot = Number(/<slot_number: (\d+)>/u.exec(json.scene)![1]);
+  const slot = json.assigned_slots?.[0] ?? Number(/<slot_number: (\d+)>/u.exec(json.scene)![1]);
   return JSON.stringify({
     illustrations: [
       {
@@ -79,6 +79,53 @@ function scriptedFreeCharacterAnalyzer(request: LlmCompleteRequest): string {
 }
 
 describe("pipeline end to end over the real engine", () => {
+  test.each(["reuse", "stop", "rewrite", "disabled"])("streamed opening %s", async mode => {
+    setEngineEnv(seededEnv(20));
+    const fx = createPipelineFixture({ messages: [{ id: "m1", content: "" }] });
+    Object.assign(fx.config.value.image, { provider: "comfyui", model: "anima", comfyuiWorkflowId: "quick-iris-8192" });
+    Object.assign(fx.config.value.jevConnection, { cinematicAnima: false });
+    const storage = fx.services.storage;
+    await storage.saveChatImageGenerationSettings({ ...await storage.loadChatImageGenerationSettings(),
+      autoGenerationEnabled: mode !== "disabled", countPolicy: fixedCountPolicy(mode === "reuse" ? 2 : 1) });
+    fx.llmReplies.push(scriptedV5Analyzer, scriptedV5Analyzer);
+    const { pipeline } = createPipelineModule(fx.services);
+    const base = { generationId: "g", chatId: CHAT_ID, generationType: "normal" };
+    try {
+      await pipeline.handleHostEvent("GENERATION_STARTED", base);
+      await pipeline.handleHostEvent("GENERATION_IN_PROGRESS", { ...base, targetMessageId: "m1" });
+      const send = (token: string, seq: number, offset: number, type?: string) =>
+        pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...base, token, seq, offset, type });
+      const prefix = STORY.slice(0, STORY.lastIndexOf("\n\n") + 2);
+      await send("secret thoughts", 1, 0, "reasoning");
+      await send(prefix.slice(0, 70), 2, 0);
+      await send(prefix.slice(0, 70), 2, 0);
+      expect(fx.llmRequests).toHaveLength(0);
+      await send(prefix.slice(70), 3, 70);
+      if (mode !== "disabled") await waitFor(() => fx.imageRequests.length === 1, 3000);
+      expect(fx.message("m1").content).toBe("");
+      expect(finished(fx)).toHaveLength(0);
+      if (mode === "stop") {
+        await pipeline.handleHostEvent("GENERATION_STOPPED", base);
+        expect(fx.message("m1").content).toBe("");
+        return;
+      }
+      const content = mode === "rewrite" ? STORY.replace("waved", "smiled") : STORY;
+      fx.setMessages([{ id: "m1", content }]);
+      await pipeline.handleGenerationEnded({ ...base, messageId: "m1", content });
+      if (mode === "disabled") {
+        expect(fx.llmRequests).toHaveLength(0);
+        return;
+      }
+      await waitFor(() => finished(fx).length > 0, 5000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(fx.imageRequests).toHaveLength(2);
+      expect(JSON.stringify(fx.llmRequests[0])).not.toContain("secret thoughts");
+      const data = await storage.loadChatData(CHAT_ID);
+      const entries = Object.values(data.history.entriesById);
+      expect(entries.length).toBe(mode === "reuse" ? 2 : 1);
+    } finally { pipeline.dispose(); setEngineEnv(null); }
+  }, 12000);
+
   test("V5 free character generation persists the generated character into the character document", async () => {
     setEngineEnv(seededEnv(5));
     try {
@@ -254,6 +301,242 @@ describe("pipeline end to end over the real engine", () => {
       expect(zoom.selectionSummary?.status).toBe("ready");
       expect(zoom.selectionSummary!.sections.map((s) => s.title)).toContain("Scene");
       expect(JSON.stringify(zoom.selectionSummary)).not.toMatch(/[가-힣]/u);
+      pipeline.dispose();
+    } finally {
+      setEngineEnv(null);
+    }
+  }, 30000);
+
+  test.each(["direct", "disabled", "unavailable"])("Anima final pass matches the original gap, persists the sent prompt and falls back safely (%s)", async mode => {
+    setEngineEnv(seededEnv(20));
+    const fx = createPipelineFixture();
+    Object.assign(fx.config.value.image, { provider: "comfyui", model: "anima", comfyuiWorkflowId: "anima-flow" });
+    Object.assign(fx.config.value.jevConnection, { autoDirection: true, cinematicAnima: mode !== "disabled" });
+    Object.assign(fx.config.value.characterPrompt.charxGenerationDefaults, {
+      animaPositivePrompt: "anime screencap", animaNegativePrompt: "watermark", fixedPositivePrompt: "cel shading",
+    });
+    (fx.services.host as any).decisions = {
+      evaluate: async () => ({ answers: { beat_0: { type: "choice", choice: "confrontation" }, beat_1: { type: "choice", choice: "impact" } } }),
+    };
+    const storage = fx.services.storage;
+    await storage.saveChatImageGenerationSettings({ ...await storage.loadChatImageGenerationSettings(), countPolicy: fixedCountPolicy(2) });
+    fx.llmReplies.push((req: LlmCompleteRequest) => {
+      const result = JSON.parse(scriptedV5Analyzer(req));
+      result.illustrations.unshift({ ...result.illustrations[0], slot_number: 1 });
+      return JSON.stringify(result);
+    });
+    fx.llmReplies.push(mode === "unavailable" ? new Error("provider busy") : {
+      0: { view: "missing fields" },
+      1: { view: "close-up", cast: "cropped sleeve", environment: "morning", objects: "pleated fabric",
+        actor: "hand grip", camera: "A cuff crosses the foreground.", location: "", pose: "Fingers bunch the fabric." },
+    });
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(fx.llmRequests).toHaveLength(mode === "disabled" ? 1 : 2);
+      expect(fx.imageRequests).toHaveLength(2);
+      expect(fx.imageRequests[0]!.prompt).toContain("kazehaya shouta");
+      const last = fx.imageRequests[1]!;
+      if (mode === "direct") {
+        const shots = JSON.parse(String(fx.llmRequests[1]!.messages.at(-1)!.content)).shots;
+        expect(shots.map((s: { id: string }) => s.id)).toEqual(["0", "1"]);
+        expect(shots[1].moment).toContain("grabbing his sleeve");
+        expect(shots[0].instruction).toContain("opposite sides");
+        expect(shots[1].instruction).toContain("two touching surfaces");
+        expect(last.prompt).toContain("Fingers bunch the fabric");
+        expect(last.prompt).toContain("anime screencap");
+        expect(last.prompt).toContain("cel shading");
+        expect(last.prompt).not.toContain("kazehaya shouta");
+        expect(last.negativePrompt).toContain("watermark");
+        const data = fx.json.get("chats/chat-1/pipeline.json") as { records: Record<string, { positivePrompt: string }> };
+        expect(Object.values(data.records).map(r => r.positivePrompt)).toContain(last.prompt);
+      } else expect(last.prompt).toContain("kazehaya shouta");
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 30000);
+
+  test.each(["novelai", "comfyui"])("JEV directs each gap and previews stream before the history bake (%s)", async (provider) => {
+    setEngineEnv(seededEnv(18));
+    try {
+      const fx = createPipelineFixture();
+      if (provider === "comfyui") Object.assign(fx.config.value.image, { provider, model: "anima", comfyuiWorkflowId: "anima-flow" });
+      if (provider === "comfyui") {
+        const resolve = fx.services.images.resolveTarget.bind(fx.services.images);
+        fx.services.images.resolveTarget = async overrides => ({ ...await resolve(overrides), previewSize: { width: 1024, height: 576 } });
+      }
+      const atelier = atelierServiceOf(fx.services);
+      const { id } = await atelier.createGuideline({ kind: "scene" });
+      await atelier.saveGuidelines({ kind: "scene", edits: [{ id, field: "instruction", before: "", value: "Track the movement through a window." }] });
+      await atelier.setSystems({ systems: { [id]: {
+        options: [{ id: "tilt", title: "Tilt", default: false }], values: { tilt: true },
+        rules: [
+          { id: "tilt-on", condition: { direction: id, option: "tilt", equals: true },
+            effect: { kind: "path", action: "add", path: "scene.group.camera.view", value: ["dutch_angle"] } },
+          { id: "tilt-off", condition: { direction: id, option: "tilt", equals: false },
+            effect: { kind: "path", action: "add", path: "scene.group.camera.view", value: ["from_below"] } },
+        ],
+      } } });
+      const manual = (await atelier.getState()).directionMenu.selected;
+      Object.assign(fx.config.value.jevConnection, { autoDirection: true, beatGuidelines: { action: id }, connectionId: "decision1" });
+      const storage = fx.services.storage;
+      await storage.saveChatImageGenerationSettings({ ...await storage.loadChatImageGenerationSettings(), countPolicy: fixedCountPolicy(2) });
+      const calls: string[] = [];
+      (fx.services.host as any).decisions = {
+        async evaluate(input: { connection_id: string; state: string }) {
+          const moments = JSON.parse(input.state);
+          expect(moments.beat_0).toContain("school gate");
+          expect(moments.beat_0).not.toContain("grabbing his sleeve");
+          expect(moments.beat_1).toContain("grabbing his sleeve");
+          calls.push(input.connection_id);
+          return { answers: { beat_0: { type: "choice", choice: "everyday" }, beat_1: { type: "choice", choice: "action" } } };
+        },
+      };
+      fx.llmReplies.push((req: LlmCompleteRequest) => {
+        const result = JSON.parse(scriptedV5Analyzer(req));
+        result.illustrations.push({ ...result.illustrations[0], slot_number: 1 });
+        return JSON.stringify(result);
+      });
+      const { pipeline } = createPipelineModule(fx.services);
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(calls).toEqual(["decision1"]);
+      expect(fx.imageRequests).toHaveLength(2);
+      if (provider === "comfyui") expect(fx.imageRequests[0]?.comfy?.workflowId).toBe("anima-flow");
+      expect(fx.imageRequests[0]!.prompt).not.toContain("dutch angle");
+      expect(fx.imageRequests[1]!.prompt).toContain("dutch angle");
+      expect(fx.imageRequests[1]!.prompt).not.toContain("from below");
+      const text = JSON.stringify(fx.llmRequests[0]);
+      expect(text.includes("For slot_number 0 only: Catch an unposed")).toBe(true);
+      expect(text.includes("For slot_number 1 only: Track the movement")).toBe(true);
+      expect((await atelier.getState()).directionMenu.selected).toBe(manual);
+      const progress = fx.events.filter((e) => e.event === "generation.progress").map((e) => e.payload as GenerationJobSnapshot);
+      const frames = progress.flatMap((j) => j.previews ? [j.previews] : []);
+      if (provider === "comfyui") expect(frames[0]?.map(p => [p.width, p.height])).toEqual([[1024, 576], [1024, 576]]);
+      expect(frames[0]?.map((p) => p.imageId)).toEqual([undefined, undefined]);
+      expect(frames[0]?.[0]?.width).toBeGreaterThan(frames[0]![0]!.height);
+      expect(frames.some((f) => f.filter((p) => p.imageId).length === 1)).toBe(true);
+      expect(frames.at(-1)?.filter((p) => p.imageId)).toHaveLength(2);
+      expect(progress.at(-1)?.previews).toBeUndefined();
+      expect(cleanMessageContent(fx.message("m1").content)).toBe(STORY);
+
+      // Active history, including a camera cue, follows into the next message. Do not leak the old prompt.
+      const records = (fx.json.get("chats/chat-1/pipeline.json") as { records: Record<string, { positivePrompt: string }> }).records;
+      Object.values(records)[0]!.positivePrompt = "low angle, unshared prompt token";
+      fx.setMessages([{ id: "m1", content: fx.message("m1").content }, { id: "m2", content: STORY }]);
+      await storage.saveChatImageGenerationSettings({ ...await storage.loadChatImageGenerationSettings(), countPolicy: fixedCountPolicy(1) });
+      fx.llmReplies.push(scriptedV5Analyzer);
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m2", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 1, 20000);
+      expect(finished(fx)[1]!.error).toBeUndefined();
+      const next = JSON.stringify(fx.llmRequests.filter(r => r.purpose !== "anima-direction").at(-1));
+      expect(next.includes("Recent frames oldest first")).toBe(true);
+      expect(next.includes("low angle")).toBe(true);
+      expect(next.includes("unshared prompt token")).toBe(false);
+      pipeline.dispose();
+    } finally {
+      setEngineEnv(null);
+    }
+  }, 30000);
+
+  test.each(["novelai", "comfyui", "split", "retry"])("V6 applies the POV system rules only to the chosen beat (%s)", async (mode) => {
+    const split = mode === "split" || mode === "retry";
+    const provider = split ? "novelai" : mode;
+    setEngineEnv(seededEnv(31));
+    try {
+      const fx = createPipelineFixture();
+      Object.assign(fx.config.value.image, { provider, model: provider === "comfyui" ? "anima" : "nai-diffusion-5-full" });
+      fx.config.value.runtime.analysisExecution = { aiCoordinates: true, resolution: null };
+      Object.assign(fx.config.value.jevConnection, { autoDirection: true, beatGuidelines: { action: "system-pov" } });
+      const storage = fx.services.storage;
+      await storage.saveChatImageGenerationSettings({
+        ...await storage.loadChatImageGenerationSettings(), countPolicy: fixedCountPolicy(2),
+        ...(split ? { analysisMode: "split", splitAnalysis: { totalCount: 2, batchSize: 1 } } as const : {}),
+      });
+      fx.config.value.runtime.generationAutoRetryCount = 0;
+      (fx.services.host as any).decisions = {
+        evaluate: async () => ({ answers: { beat_0: { type: "choice", choice: "everyday" }, beat_1: { type: "choice", choice: "action" } } }),
+      };
+      // Give the analyzer identical camera and actor choices in reverse order. The compiler must apply
+      // the POV camera, identity suppression and coordinate rule to slot 1 alone.
+      const reply = (req: LlmCompleteRequest) => {
+        const content = req.messages.at(-1)!.content;
+        const text = typeof content === "string" ? content : content.map((p) => p.type === "text" ? p.text : "").join("");
+        const json = JSON.parse(text.slice(text.indexOf("{")));
+        if (json.analysis_stage === "initial") {
+          return JSON.stringify({ illustrations: [1, 0].map((slot_number) => ({
+            slot_number, actor_roster: [{ actorId: "actor_1", candidateKey: json.active_persona_candidate_key }],
+            scene_intent: "At school", temporal_state: "", state_constraints: [],
+            occurrences: [{ actorId: "actor_1", placementIndex: 0 }],
+          })) });
+        }
+        const result = JSON.parse(scriptedV5Analyzer(req));
+        if (split) result.illustrations[0].slot_number = json.assigned_slots[0];
+        else result.illustrations.unshift({ ...result.illustrations[0], slot_number: 1 });
+        return JSON.stringify(result);
+      };
+      fx.llmReplies.push(reply, reply, reply);
+      if (mode === "retry") fx.imageReplies.push({}, new Error("Image unavailable"));
+      const { pipeline } = createPipelineModule(fx.services);
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      if (mode === "retry") {
+        expect(finished(fx)[0]!.result).toBe("failed");
+        expect(fx.imageRequests).toHaveLength(2);
+        // A retry uses the original snapshot and the cached split plan even after a mapping edit.
+        fx.config.value.jevConnection.beatGuidelines = {};
+        (fx.services.host as any).decisions = { evaluate: async () => { throw new Error("Unexpected reclassification"); } };
+        const retry = await pipeline.retry(finished(fx)[0]!.jobId);
+        await waitFor(() => finished(fx, retry.jobId).length > 0, 20000);
+      }
+      expect(finished(fx).at(-1)!.error).toBeUndefined();
+      expect(fx.llmRequests).toHaveLength(split ? 3 : provider === "comfyui" ? 2 : 1);
+      if (provider === "comfyui") {
+        const pass = fx.llmRequests[1]!;
+        expect(pass.purpose).toBe("anima-direction");
+        expect(JSON.parse(String(pass.messages.at(-1)!.content)).shots.map((s: { id: string }) => s.id)).toEqual(["0"]);
+      }
+      const request = JSON.stringify(fx.llmRequests[0]);
+      expect(request.includes("Atelier rules ONLY to slot_number 1.")).toBe(true);
+      expect(request.includes("Atelier rules ONLY to slot_number 0.")).toBe(false);
+      expect(fx.imageRequests).toHaveLength(mode === "retry" ? 3 : 2);
+      const plain = fx.imageRequests[0];
+      const pov = fx.imageRequests.at(-1)!;
+      const visible = (request: typeof plain) => [request.prompt, ...(request.novelai?.characters?.map((c) => c.prompt) ?? [])].join(" ");
+      expect(visible(plain)).toContain("kazehaya shouta");
+      expect(visible(plain)).not.toContain("pov");
+      expect(visible(pov)).toContain("pov hands");
+      expect(visible(pov)).not.toContain("kazehaya shouta");
+      if (provider === "novelai") {
+        expect(plain!.novelai?.useCoords).toBe(true);
+        expect(pov!.novelai?.useCoords).toBe(false);
+      }
+      pipeline.dispose();
+    } finally {
+      setEngineEnv(null);
+    }
+  }, 30000);
+
+  test("invalid JEV choices fall back to the selected manual direction", async () => {
+    setEngineEnv(seededEnv(22));
+    try {
+      const fx = createPipelineFixture();
+      fx.config.value.jevConnection.autoDirection = true;
+      const atelier = atelierServiceOf(fx.services);
+      const { id } = await atelier.createGuideline({ kind: "scene" });
+      await atelier.saveGuidelines({ kind: "scene", edits: [{ id, field: "instruction", before: "", value: "Manual rooftop angle." }] });
+      await atelier.selectGuideline({ kind: "scene", id });
+      (fx.services.host as any).decisions = { evaluate: async () => ({ answers: { beat_0: { type: "choice", choice: "made up" } } }) };
+      fx.llmReplies.push(scriptedV5Analyzer);
+      const { pipeline } = createPipelineModule(fx.services);
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(JSON.stringify(fx.llmRequests[0]).includes("Manual rooftop angle.")).toBe(true);
       pipeline.dispose();
     } finally {
       setEngineEnv(null);

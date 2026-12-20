@@ -4,6 +4,7 @@ import { createFakeHost, TINY_PNG_BASE64 } from "../testing/fake-host.js";
 import {
   ABANDONED_REQUEST_HOLD_MS,
   buildNovelAIParameters,
+  buildComfyParameters,
   createImageService,
   imageRequestTimeoutMs,
   isConcurrentLockError,
@@ -390,4 +391,56 @@ describe("image service", () => {
     expect(await images.testConnection("nai")).toMatchObject({ ok: true });
     expect(await images.testConnection("missing")).toMatchObject({ ok: false, error: { code: "bad-request" } });
   });
+});
+
+test("SnapRef supports optional uploads without img2img denoise or stale filenames", () => {
+  const meta = { comfyui: { workflow_api_json: { "24": { class_type: "InlayMix3" } },
+    field_mappings: [{ nodeId: "24", fieldName: "image", mappedAs: "init_image" }] } };
+  const run = (enabled: boolean, upload: boolean) => buildComfyParameters({
+    purpose: "outfit", prompt: "night", negativePrompt: "", width: 1024, height: 576,
+    comfy: upload ? { sourceImage: { data: "data:image/png;base64,QQ==", mimeType: "image/png" } } : {},
+  }, normalizeConfig({ runtime: { comfyuiCharacterReferenceEnabled: enabled },
+    image: { parameters: { denoise: 0.5, comfyui_field_values: { init_image: "old.png" } } } }),
+    { comfyuiWorkflowId: "" }, meta).parameters;
+  expect(run(true, true).resolvedSourceImages).toEqual([{data: "QQ==", mimeType: "image/png"}]);
+  expect(run(true, true).denoise).toBeUndefined();
+  expect(run(false, true).resolvedSourceImages).toBeUndefined();
+  expect(run(true, false).comfyui_field_values).toEqual({});
+});
+
+test("Snap Ink honors profile dimensions, custom controls and disables named fallback for uploads", async () => {
+  const meta = { comfyui: { workflow_api_json: { "24": {class_type:"InlayMix3"} },
+    field_mappings: [{nodeId:"24",fieldName:"image",mappedAs:"init_image"},{nodeId:"24",fieldName:"named_refs",mappedAs:"custom"}] } };
+  const profile = {width:1024,height:576,comfyui_field_values:{custom:{"22:weight":0.7,"24:named_refs":true}}};
+  const { images, fake } = setup({ image: { provider: "comfyui", connectionId: "comfy" } });
+  Object.assign(fake.imageConnections.find(c => c.id === "comfy")!, { metadata: meta, default_parameters: profile });
+  expect((await images.resolveTarget()).previewSize).toEqual({ width: 1024, height: 576 });
+  expect((await images.resolveTarget({ connectionId: "nai" })).previewSize).toBeUndefined();
+  const run = (enabled:boolean,upload:boolean) => buildComfyParameters({
+    purpose:"outfit",prompt:"x",negativePrompt:"",width:832,height:1216,
+    comfy:upload ? {sourceImage:{data:"QQ==",mimeType:"image/png"}} : {}
+  },normalizeConfig({runtime:{comfyuiCharacterReferenceEnabled:enabled}}),{comfyuiWorkflowId:""},meta,()=>42,profile);
+  expect(run(true,true)).toMatchObject({width:1024,height:576,parameters:{width:1024,height:576,comfyui_field_values:{custom:{"22:weight":0.7,"24:named_refs":false}}}});
+  expect(run(false,false).parameters.comfyui_field_values).toMatchObject({custom:{"24:named_refs":false}});
+  expect(run(true,false).parameters.comfyui_field_values).toMatchObject({custom:{"24:named_refs":true}});
+});
+
+test("Snap sends a matching weighted style only once and omits eye detail on scenery", () => {
+  const prefix = "(best quality:1.6), (precise eyes, defined pupils, crisp upper lashes, tiny catchlights:1.15), @rella";
+  const meta = { comfyui: { workflow_api_json: { "24": {class_type:"InlayMix3",inputs:{prefix}} },
+    field_mappings: [{nodeId:"24",fieldName:"image",mappedAs:"init_image"},{nodeId:"24",fieldName:"prefix",mappedAs:"custom"}] } };
+  const run = (prompt:string) => buildComfyParameters({ purpose:"outfit", prompt, negativePrompt:"", width:832,height:1216 },
+    normalizeConfig({}), {comfyuiWorkflowId:""}, meta, ()=>42);
+  const shot = run(prefix.replace(/[()]/g,"\\$&") + ", no humans, golden dragon");
+  expect(shot.scenePrompt).toBe("no humans, golden dragon");
+  expect(shot.parameters.comfyui_field_values).toMatchObject({custom:{"24:prefix":"(best quality:1.6), @rella"}});
+  expect(run(prefix + ", Frieren looks up").scenePrompt).toBe("Frieren looks up");
+  const text = "<lora:Test_Anima:1>, (@artist:0.8)";
+  const preset = normalizeConfig({animaArtists:{entries:[{id:"manga",title:"[Full] Manga",text}]}});
+  const result = buildComfyParameters({purpose:"outfit",prompt:prefix + ", <lora:Test Anima:1>, \\(@artist:0.8\\), no humans, dragon",negativePrompt:"",width:832,height:1216},preset,{comfyuiWorkflowId:""},meta,()=>42);
+  expect(result.scenePrompt).toBe("no humans, dragon");
+  expect(result.parameters.comfyui_field_values).toMatchObject({custom:{"24:prefix":text}});
+  const withRating = buildComfyParameters({purpose:"outfit",prompt:"sfw, " + prefix.replace(/[()]/g,"\\$&") + ", <lora:Test Anima:1>, \\(@artist:0.8\\), forest",negativePrompt:"",width:832,height:1216},preset,{comfyuiWorkflowId:""},meta,()=>42);
+  expect(withRating.scenePrompt).toBe("sfw, forest");
+  expect(run("unrelated style, Frieren looks up").scenePrompt).toBeUndefined();
 });

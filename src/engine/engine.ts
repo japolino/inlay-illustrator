@@ -18,6 +18,9 @@
  * ComfyUI transport (`Emt`/`ogt`). The backend supplies provider adapters with the dispatcher contract instead (see
  * README "Image providers"). The JEV roster pre-pass (`c0e` 3rd argument) gets `options.jev`.
  */
+import { routeAnalysis, routeCoordinates, withBeatDirections } from "./v6/direction.js";
+import type { V5RuleRuntime } from "./v5/runtime.js";
+import type { V5ResolvedAnalysis } from "./v5/analyzer.js";
 import {
   createGenerationSessions,
   createImageGenerationDispatcher,
@@ -112,7 +115,7 @@ export interface AssetMaidEngineOptions {
    * Inlay addition (not in AM): rewrites the composed items of each executor batch (`reservation.execute(input, items)`)
    * before they are dispatched. `input` is the executor input (the run input plus orchestrator callbacks).
    */
-  prepareBatchItems?: (input: Record<string, unknown>, items: readonly unknown[]) => unknown[];
+  prepareBatchItems?: (input: Record<string, unknown>, items: readonly unknown[]) => unknown[] | Promise<unknown[]>;
 }
 
 type BatchExecutor = ReturnType<typeof createGenerationBatchExecutor>;
@@ -129,7 +132,8 @@ function withPreparedBatchItems(executor: BatchExecutor, prepare: NonNullable<As
       const reservation = core.reserve(session);
       return Object.freeze({
         release: () => reservation.release(),
-        execute: (input: Record<string, unknown>, items: readonly unknown[], resume?: unknown) => reservation.execute(input, items.length ? prepare(input, items) : items, resume),
+        execute: async (input: Record<string, unknown>, items: readonly unknown[], resume?: unknown) =>
+          reservation.execute(input, items.length ? await prepare(input, items) : items, resume),
       });
     },
   }) as unknown as BatchExecutor;
@@ -191,7 +195,10 @@ export function createAssetMaidEngine(options: AssetMaidEngineOptions): AssetMai
     options.getRetryCount ?? (() => 5),
   );
   const coreExecutor = createGenerationBatchExecutor(dispatcher, sessions, options.comfyUIReferences);
-  const executor = options.prepareBatchItems ? withPreparedBatchItems(coreExecutor, options.prepareBatchItems) : coreExecutor;
+  const executor = withPreparedBatchItems(coreExecutor, (input, items) => {
+    const routed = routeCoordinates(input, items);
+    return options.prepareBatchItems ? options.prepareBatchItems(input, routed) : [...routed];
+  });
   // nt = c0e(C, void 0, {network, getConfig}): JEV pre-pass adapter injected.
   const v5Analyzer = (createV5Analyzer as any)(options.analyzerClient, undefined, options.jev);
   let analyzer = v5Analyzer;
@@ -202,7 +209,8 @@ export function createAssetMaidEngine(options: AssetMaidEngineOptions): AssetMai
     const key = selected.kind + ":" + selected.json;
     if (key !== activePreset?.key) {
       const compiled = compileActiveAtelierPreset(selected) as { catalog: unknown; diagnostics: readonly unknown[] };
-      analyzer = (createV5Analyzer as any)(options.analyzerClient, createNovelAIV5RuleRuntime({ catalog: compiled.catalog }), options.jev);
+      const runtime = createNovelAIV5RuleRuntime({ catalog: compiled.catalog }) as unknown as V5RuleRuntime;
+      analyzer = (createV5Analyzer as any)(options.analyzerClient, withBeatDirections(runtime), options.jev);
       activePreset = Object.freeze({ key, json: selected.json, catalog: compiled.catalog, diagnostics: compiled.diagnostics });
     }
     const document = resolveAnalysisDocument(config, undefined) as { scene: { selected: string } };
@@ -211,7 +219,9 @@ export function createAssetMaidEngine(options: AssetMaidEngineOptions): AssetMai
   };
   const prepareAnalysisFor = (config: unknown): PreparedAnalysis => {
     const snapshot = structuredClone(config);
-    return { analysis: resolveAnalysisDirections(snapshot), analyzer: analyzerFor(snapshot) };
+    const analysis = resolveAnalysisDirections(snapshot) as V5ResolvedAnalysis;
+    const prepared = analyzerFor(snapshot);
+    return { analysis: routeAnalysis(snapshot, analysis, activePreset!.catalog), analyzer: prepared };
   };
   const prepareAnalysis =
     options.prepareAnalysis ?? (options.getConfig ? async () => prepareAnalysisFor(options.getConfig!()) : undefined);

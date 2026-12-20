@@ -7,6 +7,7 @@ import { createFullMockBackend } from "../dev/mock/index.js";
 import { mockChat } from "../dev/mock/chat.js";
 import { renderChatFixture } from "../dev/chat-fixture.js";
 import { createChatSide, type ChatSideController, type ChatSideOptions } from "./controller.js";
+import { capturePosition } from "./previews.js";
 import { runtimeCornerPreference } from "./corner.js";
 import { createZoomViewer, type ZoomViewer } from "../zoom/index.js";
 
@@ -78,6 +79,82 @@ describe("chat side (DOM, dev mock)", () => {
     // Edge controls sit inside the baked frame (positioned overlay).
     expect(edges[0]!.closest(".inlay-illustrator-frame")).not.toBeNull();
     void r;
+  });
+
+  test("preview reserves a gap, fills in place, survives a remount and disappears on cancel", async () => {
+    const r = rig();
+    await r.app.init();
+    await until(() => q('[data-message-id="msg-4"] .ii-am-chat-footer'));
+    const bubble = q('[data-message-id="msg-4"]')!;
+    const preview = { slotId: "slot-4", slotIndex: 0, before: "theme for our class booth.", after: "Mina finally", width: 1216, height: 832 };
+    const send = (imageId?: string) => r.mock.emit("generation.progress", {
+      jobId: "progress", chatId: "chat-1", messageKey: "illustration:msg-4@0", attemptKind: "initial",
+      status: "running", phase: "generating", progress: { label: "Image 1/2" }, requestedCount: 2,
+      completedSlots: 0, failedSlots: 0, canRetry: false, canRestart: false, previews: [{ ...preview, imageId }],
+    });
+    send();
+    const wrapper = await until(() => bubble.querySelector("[data-ii-preview]"));
+    expect(wrapper.previousElementSibling?.tagName).toBe("P");
+    expect(wrapper.nextElementSibling?.tagName).toBe("P");
+    const style = wrapper.firstElementChild?.getAttribute("style");
+    expect(style).toMatch(/1216\s*\/\s*832/);
+    send("ready");
+    const img = await until(() => wrapper.querySelector("img"));
+    expect(img.getAttribute("src")).toBe("/api/v1/image-gen/results/ready");
+    expect(wrapper.firstElementChild?.getAttribute("style")).toBe(style);
+    const frame = wrapper.firstElementChild;
+    Object.assign(preview, { width: 1024, height: 576 });
+    send("ready");
+    await until(() => frame?.getAttribute("style")?.match(/1024\s*\/\s*576/));
+    expect(wrapper.firstElementChild).toBe(frame);
+    expect(wrapper.querySelector("img")).toBe(img);
+    wrapper.remove();
+    r.chat.reconcileNow();
+    expect(bubble.querySelectorAll("[data-ii-preview] img")).toHaveLength(1);
+    r.mock.emit("generation.finished", { jobId: "progress", chatId: "chat-1", messageKey: "illustration:msg-4@0", result: "cancelled" });
+    await until(() => !bubble.querySelector("[data-ii-preview]"));
+    expect(bubble.querySelectorAll("p")).toHaveLength(2);
+  });
+
+  test("anchor follows the visible paragraph through replacement, respects scrolling and pins only the bottom", () => {
+    const scroller = doc.createElement("div");
+    doc.body.appendChild(scroller);
+    scroller.innerHTML = '<div data-message-id="m"><p>read here</p></div>';
+    let height = 1000;
+    Object.defineProperties(scroller, { clientHeight: { value: 250 }, scrollHeight: { get: () => height } });
+    const place = (y: number) => {
+      scroller.querySelector("p")!.getBoundingClientRect = () => ({ top: y, bottom: y + 100 } as DOMRect);
+    };
+    scroller.scrollTop = 200;
+    place(15);
+    const restore = capturePosition(scroller);
+    scroller.firstElementChild!.innerHTML = "<p>read here</p>";
+    place(135);
+    restore();
+    expect(scroller.scrollTop).toBe(320);
+    const interrupted = capturePosition(scroller);
+    scroller.scrollTop = 40;
+    place(200);
+    interrupted();
+    expect(scroller.scrollTop).toBe(40);
+    scroller.scrollTop = 750;
+    const follow = capturePosition(scroller);
+    height += 120;
+    follow();
+    expect(scroller.scrollTop).toBe(870);
+    // Native scroll anchoring can move only partway through a synchronous batch.
+    const insert = capturePosition(scroller, true);
+    height += 500;
+    scroller.scrollTop += 205;
+    insert();
+    expect(scroller.scrollTop).toBe(1370);
+    scroller.scrollTop = 100;
+    place(10);
+    const partial = capturePosition(scroller, true);
+    scroller.scrollTop += 50;
+    place(25);
+    partial();
+    expect(scroller.scrollTop).toBe(165);
   });
 
   test("footer generate starts a job, shows busy, and the new revision arrives", async () => {
@@ -262,12 +339,20 @@ describe("chat side (DOM, dev mock)", () => {
     sceneButton.click();
     const menu = await until(() => q(".ii-am-chat-count__scene-menu"));
     const items = [...menu.querySelectorAll('[role="menuitemradio"]')];
-    expect(items.map((i) => i.textContent)).toEqual(["Illustration", "POV", "Ensemble", "Comic"]);
-    (items[1] as HTMLElement).click();
+    expect(items.map((i) => i.textContent)).toEqual(["Auto · JEV (V6)", "Illustration", "POV", "Ensemble", "Comic"]);
+    (items[2] as HTMLElement).click();
     await until(() => calls(r, "atelier.instructions.select").length === 1);
     expect(calls(r, "atelier.instructions.select")[0]!.params).toEqual({ kind: "scene", id: "system-pov" });
     await until(() => q(".ii-am-chat-count__scene-button")?.textContent === "POV");
     expect(calls(r, "config.update").length).toBe(0);
+    sceneButton.click();
+    (await until(() => q(".ii-am-chat-count__scene-menu button"))).click();
+    await until(() => sceneButton.textContent === "Auto · JEV");
+    expect(calls(r, "atelier.instructions.select").length).toBe(1);
+    sceneButton.click();
+    (await until(() => q(".ii-am-chat-count__scene-menu button:nth-child(3)"))).click();
+    await until(() => sceneButton.textContent === "POV");
+    expect(r.app.state.config?.jevConnection.autoDirection).toBeFalsy();
   });
 
   test("toolbar: the AI coordinates toggle is NovelAI-only; the resolution menu stays", async () => {

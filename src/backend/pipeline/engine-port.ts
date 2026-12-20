@@ -92,6 +92,11 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
   const formRuns = new FormWatchRegistry();
   const repairItems = (input: Record<string, unknown>, items: readonly unknown[]): unknown[] => {
     try {
+      if (typeof input.onBatchPlanned === "function") input.onBatchPlanned(items);
+    } catch (e) {
+      services.log.append("warn", "pipeline", "Image previews unavailable", String(e));
+    }
+    try {
       return repairBatchItems(items, input.outfitIndex as RunOutfitIndex | undefined, (log) =>
         services.log.append("info", "pipeline", `Outfit repair ${log.actorId} (${log.sourceImageToken}): ${log.changes.join("; ")}`),
       );
@@ -135,7 +140,10 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
       },
       jev: services.decisions ? services.decisions.createJevAdapter(() => snapshot?.jevConnection ?? { rosterSelectionDefault: false, model: "jev-latest" }, { userId: services.userId }) : undefined,
       onAnalyzerDiagnostic: (event) => options.onAnalyzerDiagnostic?.(event),
-      prepareBatchItems: repairItems,
+      prepareBatchItems(input, items) {
+        const repaired = repairItems(input, items);
+        return typeof input.directAnimaBatch === "function" ? input.directAnimaBatch(repaired) : repaired;
+      },
     });
     current = engine;
     return engine;

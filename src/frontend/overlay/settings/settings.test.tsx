@@ -402,6 +402,28 @@ describe("settings pages (DOM)", () => {
     controller.destroy();
   });
 
+  test("automatic direction maps a beat to an Atelier guideline and can revert to the built-in style", async () => {
+    const { mock, controller, app } = await openSettings("model");
+    try {
+      (await until(() => doc.querySelector<HTMLButtonElement>('[aria-label="Automatic scene direction"]'))).click();
+      await until(() => app.state.atelier?.directionMenu.options.length);
+      const action = await until(() => doc.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Action direction"]'));
+      action.click();
+      const choose = async (name: string) => {
+        (await until(() => [...doc.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(name)))).click();
+      };
+      await choose("Ensemble");
+      await until(() => mock.db.config.jevConnection.beatGuidelines?.action === "system-ensemble");
+      await until(() => action.textContent?.includes("Ensemble"));
+      action.click();
+      await choose("Built-in · Action");
+      await until(() => !mock.db.config.jevConnection.beatGuidelines?.action);
+      expect(mock.db.config.jevConnection.autoDirection).toBe(true);
+    } finally {
+      controller.destroy();
+    }
+  });
+
   test("model page: a JEV test result that arrives after the settings changed is dropped", async () => {
     const { mock, controller } = await openSettings("model");
     let answer: (result: { ok: boolean; latencyMs: number }) => void = () => undefined;

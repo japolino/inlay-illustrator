@@ -17,6 +17,7 @@ import { CHAT_ERROR_LABELS, ERROR_DIALOG_LABELS, PUPPET_LABELS } from "./labels.
 import { createPuppetRenderer, type PuppetHandle, type PuppetRenderer, type PuppetRendererOptions } from "../puppet/renderer.js";
 import { ChatRuntime, type ToastCommand } from "./runtime.js";
 import { ChatRuntimeStore, errorDialogTitle } from "./runtime-store.js";
+import { createPreviewLayer } from "./previews.js";
 import { CHAT_SIDE_CSS } from "./styles.js";
 import type { RuntimeToastModel } from "./toast-model.js";
 import type { RuntimeCornerPreference } from "./corner.js";
@@ -315,6 +316,19 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     puppets.set(block.frame, { wrapper, imageId, rig, handle: r.attach({ canvas, image: block.image }, rig) });
   }
 
+  const previews = createPreviewLayer(inject, uninject);
+  const settling = new Map<string, GenerationJobSnapshot>();
+  const settlingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  function clearSettling(id: string) {
+    clearTimeout(settlingTimers.get(id));
+    settlingTimers.delete(id);
+    settling.delete(id);
+  }
+  disposers.push(() => {
+    for (const id of settling.keys()) clearSettling(id);
+    previews.destroy();
+  });
+
   /* ---------------- reconcile ---------------- */
   function reconcile(): void {
     if (destroyed) return;
@@ -327,6 +341,8 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
       latestRequest.clear();
       retryAt.clear();
       hostSwipes.clear();
+      for (const id of settling.keys()) clearSettling(id);
+      previews.destroy();
       fetchFailures = 0;
       pendingFooter.clear();
       busySlots.clear();
@@ -345,12 +361,19 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
 
     const jobs = app.state.generationJobs;
     for (const [key, at] of pendingFooter) if (now - at > pendingTimeoutMs) pendingFooter.delete(key);
+    const settlingJobs = Object.fromEntries(settling);
+    const previewRows: Parameters<typeof previews.sync>[0] = [];
     const liveFooters = new Set<string>();
     const liveFrames = new Set<Element>();
     for (const { messageId, element } of bubbles) {
       const state = states.get(messageId) ?? null;
       const blocks = blocksByBubble.get(element) ?? [];
       if (state && state.eligible && !isStreamingBubble(element)) {
+        const job = jobForMessage(jobs, state) ?? jobForMessage(settlingJobs, state);
+        const swipe = hostSwipes.get(messageId);
+        if (job?.previews?.length && (swipe === undefined || swipe === state.swipeIndex)) {
+          previewRows.push({ bubble: element, job, blocks });
+        }
         liveFooters.add(messageId);
         renderFooter(messageId, element, state, jobs);
       }
@@ -360,6 +383,7 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
         syncPuppet(block);
       }
     }
+    previews.sync(previewRows, app.state.config?.runtime.chatImageWidthPercent ?? 70);
     for (const [id, wrapper] of footers) {
       if (!liveFooters.has(id) || !wrapper.isConnected) {
         uninject(wrapper);
@@ -461,6 +485,9 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     if (count < 2) return;
     const target = state.revisions[pagerStep(index, count, action === "revision-next" ? "next" : "previous")];
     if (!target) return;
+    const bubble = footers.get(messageId)?.closest("[data-message-id]");
+    const firstBlock = bubble && bakedBlocks(bubble)[0];
+    if (firstBlock) previews.protect(firstBlock.block);
     supersede(messageId);
     states.set(messageId, { ...state, activeRevisionId: target.revisionId });
     schedule(0);
@@ -505,6 +532,7 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     const current = slot.entries.findIndex((entry) => entry.entryId === (attrs.entryId || slot.selectedEntryId));
     const next = slot.entries[pagerStep(Math.max(0, current), slot.entries.length, action === "history-next" ? "next" : "previous")];
     if (!next || busySlots.has(attrs.slotId)) return;
+    previews.protect(block.block);
     busySlots.add(attrs.slotId);
     schedule(0);
     try {
@@ -602,10 +630,24 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     void fetchStates(ids.length ? ids : [...states.keys()]);
   }));
   disposers.push(client.on("generation.progress", (job) => {
+    if (app.isFinishedJob(job.jobId)) return;
+    if (job.chatId === chatId && job.slotId && job.phase === "committing") {
+      const bubble = footers.get(messageIdOfHistoryKey(job.messageKey))?.closest("[data-message-id]");
+      const target = bubble && bakedBlocks(bubble).find((block) => block.attrs.slotId === job.slotId);
+      if (target) previews.protect(target.block);
+    }
+    // The final RPC and the host's markdown re-render can arrive in either order.
+    // Bridge that gap with completed frames only. Never retain a cancelled job.
+    if (job.chatId === chatId && job.status === "running" && job.previews?.some((p) => p.imageId)) {
+      settling.set(job.jobId, { ...job, previews: job.previews.filter((p) => p.imageId) });
+    } else if (job.status !== "success" && job.status !== "partial") clearSettling(job.jobId);
     runtime.trackJob(job);
     schedule();
   }));
   disposers.push(client.on("generation.finished", (payload) => {
+    if (payload.result === "completed" && settling.has(payload.jobId)) {
+      settlingTimers.set(payload.jobId, setTimeout(() => { clearSettling(payload.jobId); schedule(0); }, 2500));
+    } else clearSettling(payload.jobId);
     runtime.finish(payload, regenJobs.has(payload.jobId) ? "regenerate" : "initial");
     regenJobs.delete(payload.jobId);
     for (const [key] of pendingFooter) if (historyIdOfKey(key) === historyIdOfKey(payload.messageKey)) pendingFooter.delete(key);
@@ -651,6 +693,7 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     // After a disconnect (AppController.resync) every shown message state is re-read: its events may have been lost.
     if (s.resyncCount !== lastResync) {
       lastResync = s.resyncCount;
+      for (const id of settling.keys()) clearSettling(id);
       // A regeneration that left the job list ended meanwhile (its generation.finished was lost): stop its spinner.
       for (const jobId of [...regenJobs.keys()]) if (!s.generationJobs[jobId]) regenJobs.delete(jobId);
       void fetchStates([...new Set([...states.keys(), ...listBubbles().map((b) => b.messageId)])]);

@@ -226,7 +226,19 @@ export type GenerationResultKind = "completed" | "failed" | "blocked" | "cancell
 /** Message identity in Lumiverse terms. */
 export interface MessageTarget { chatId: string; messageId: string; swipeIndex: number }
 
+/** Ephemeral, replayable display state. Only the final history bake edits a message. */
+export interface IllustrationPreview {
+  slotId: string;
+  slotIndex: number;
+  before: string;
+  after: string;
+  width: number;
+  height: number;
+  imageId?: string;
+}
+
 export interface GenerationJobSnapshot {
+  previews?: IllustrationPreview[];
   jobId: string;
   chatId: string;
   messageKey: string;

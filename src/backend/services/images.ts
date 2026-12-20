@@ -30,6 +30,7 @@
  * (the persisted host image is deleted best effort). NovelAI keeps drawing an image we stopped waiting for (abort, timeout):
  * the queue stays closed until it settles (at most 60 s), so the next request does not run into the account lock.
  */
+import { formatAnimaFlatPrompt } from "../../engine/compose/provider-prompt.js";
 import {
   generationProviderFromLumiverse,
   isNovelAIMedium,
@@ -175,6 +176,8 @@ function parseOverride(value: unknown): Record<string, unknown> {
 }
 
 export interface BuiltImageRequest {
+  /** Scene text when the workflow already supplies the same style prefix. */
+  scenePrompt?: string;
   parameters: Record<string, unknown>;
   seed: number | null;
   width: number;
@@ -308,6 +311,17 @@ export function buildNovelAIParameters(
   return { parameters, seed, width, height, notes, sampling, ...(medium ? { model: NOVELAI_V5_MEDIUM_MODEL } : {}) };
 }
 
+// Resolve the same overrides before planning placeholders and before submission.
+function snapProfileSize(workflow: ReturnType<typeof readComfyConfig>, profile: Record<string, unknown>) {
+  const graph = workflow?.workflow_api_json ?? workflow?.workflow_json;
+  const snap = workflow?.field_mappings?.some(m => m.mappedAs === "init_image"
+    && asRecord(graph?.[m.nodeId]).class_type === "InlayMix3");
+  if (!snap) return undefined;
+  const width = clampInt(profile.width, 64, 4096, 0);
+  const height = clampInt(profile.height, 64, 4096, 0);
+  return { ...(width ? { width } : {}), ...(height ? { height } : {}) };
+}
+
 /** ComfyUI parameters (host workflow mapping). Throws `unsupported` when img2img needs an unmapped `init_image`. */
 export function buildComfyParameters(
   request: ImageGenerateRequest,
@@ -315,14 +329,86 @@ export function buildComfyParameters(
   target: Pick<ResolvedImageTarget, "comfyuiWorkflowId">,
   connectionMetadata: Record<string, unknown>,
   seedSource: () => number = randomSeed,
+  profile: Record<string, unknown> = {},
 ): BuiltImageRequest {
-  const width = clampInt(request.width, 64, 4096, 832);
-  const height = clampInt(request.height, 64, 4096, 1216);
+  let width = clampInt(request.width, 64, 4096, 832);
+  let height = clampInt(request.height, 64, 4096, 1216);
   const seed = parseSeed(request.seed) ?? seedSource();
   const workflowId = str(request.comfy?.workflowId) || target.comfyuiWorkflowId;
   const parameters: Record<string, unknown> = { ...config.image.parameters, width, height, seed, negativePrompt: String(request.negativePrompt ?? "") };
   delete parameters.rawRequestOverride;
   if (workflowId) parameters.workflow_id = workflowId;
+  const workflow = readComfyConfig(connectionMetadata, workflowId);
+  const snap = snapProfileSize(workflow, profile);
+  const scene: { scenePrompt?: string } = {};
+  if (snap) {
+    // Reference conditioning must never seed the latent or reuse a previous upload.
+    delete parameters.resolvedSourceImages;
+    delete parameters.denoise;
+    // Honor saved dimensions and custom controls when the host merges the profile into the request.
+    width = snap.width ?? width;
+    height = snap.height ?? height;
+    Object.assign(parameters, { width, height });
+    const fields = asRecord(deepMerge({ ...asRecord(profile.comfyui_field_values) }, parameters.comfyui_field_values));
+    delete fields.init_image;
+    delete fields.denoise;
+    parameters.comfyui_field_values = fields;
+    // The Anima formatter escapes weighting parentheses. Keep only the workflow's
+    // weighted copy when the saved preset and its prefix match exactly.
+    const graph = workflow?.workflow_api_json ?? workflow?.workflow_json;
+    for (const mapping of workflow?.field_mappings ?? []) {
+      if (mapping.mappedAs !== "custom" || mapping.fieldName !== "prefix") continue;
+      const node = asRecord(graph?.[mapping.nodeId]);
+      if (node.class_type !== "InlayMix3") continue;
+      const key = mapping.nodeId + ":prefix";
+      const custom = asRecord(fields.custom);
+      const style = str(custom[key] ?? asRecord(node.inputs).prefix);
+      if (!style) continue;
+      const full = request.prompt.trim();
+      for (const prefix of [style, style.replace(/(?<!\\)([()])/g, "\\$1")]) {
+        if (!full.startsWith(prefix + ", ")) continue;
+        const moment = full.slice(prefix.length + 2).trim();
+        if (moment) scene.scenePrompt = moment;
+        break;
+      }
+      // Restore exact LoRA filenames and weight syntax after Anima formatting.
+      let replaced = false;
+      for (const entry of config.animaArtists.entries) {
+        if (!entry.title?.startsWith("[Full] ") || !entry.text.trim()) continue;
+        const raw = entry.text.trim();
+        // Format the whole prefix together so shared tags are deduplicated the same way.
+        const rating = full.match(/^(?:nsfw|sfw), /i)?.[0] ?? "";
+        const body = full.slice(rating.length);
+        const format = (positivePrefix: string) => formatAnimaFlatPrompt({
+          positivePrefix, positivePrompt: "", negativePrompt: "", negativePrefix: "",
+        }).positivePrompt;
+        const formatted = format(raw);
+        const both = style + ", " + raw;
+        const match = [both, format(both), style + ", " + formatted, raw, formatted]
+          .find(v => v && (body === v || body.startsWith(v + ", ")));
+        if (!match) continue;
+        fields.custom = { ...custom, [key]: raw };
+        scene.scenePrompt = rating + body.slice(match.length).replace(/^,\s*/, "");
+        replaced = true;
+        break;
+      }
+      if (replaced) break;
+      if (/\bno humans\b/i.test(scene.scenePrompt ?? full) && !Object.hasOwn(custom, key)) {
+        const background = style.replace("(precise eyes, defined pupils, crisp upper lashes, tiny catchlights:1.15), ", "");
+        if (background !== style) fields.custom = { ...custom, [key]: background };
+      }
+      break;
+    }
+    if (request.comfy?.sourceImage || !config.runtime.comfyuiCharacterReferenceEnabled) {
+      const custom = { ...asRecord(fields.custom) };
+      for (const m of workflow?.field_mappings ?? []) {
+        if (m.mappedAs === "custom" && m.fieldName === "named_refs") custom[m.nodeId + ":named_refs"] = false;
+      }
+      if (Object.keys(custom).length) fields.custom = custom;
+    }
+    if (!config.runtime.comfyuiCharacterReferenceEnabled)
+      return { ...scene, parameters, seed, width, height, notes: [] };
+  }
   const source = request.comfy?.sourceImage;
   if (source) {
     if (!comfyWorkflowMaps(connectionMetadata, workflowId, "init_image")) {
@@ -331,10 +417,11 @@ export function buildComfyParameters(
     const denoise = clampNum(request.comfy?.denoise, 0, 1, 0.6);
     parameters.resolvedSourceImages = [{ data: source.data.replace(/^data:[^;,]+;base64,/, ""), mimeType: source.mimeType }];
     parameters.resolvedReferenceImages = [];
+    if (snap) return { ...scene, parameters, seed, width, height, notes: [] };
     parameters.denoise = denoise;
     parameters.comfyui_field_values = { ...asRecord(parameters.comfyui_field_values), denoise };
   }
-  return { parameters, seed, width, height, notes: [] };
+  return { ...scene, parameters, seed, width, height, notes: [] };
 }
 
 /** AM `byt` @120076 (+ host transport phrasing): is this image error transient? */
@@ -502,9 +589,13 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
         retryable: false,
       });
     const model = str(modelOverride) || config.image.model || info.model;
+    const previewSize = info.provider === "comfyui"
+      ? snapProfileSize(readComfyConfig(info.metadata, config.image.comfyuiWorkflowId), info.defaultParameters)
+      : undefined;
     return {
       connectionId: info.id,
       connectionName: info.name,
+      ...(previewSize ? { previewSize } : {}),
       lumiverseProvider: info.provider,
       generationProvider,
       promptCodec: promptCodecForProvider(generationProvider),
@@ -540,12 +631,12 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
       const built =
         target.generationProvider === "novelai"
           ? buildNovelAIParameters(request, config, target, info.defaultParameters, seedSource)
-          : buildComfyParameters(request, config, target, info.metadata, seedSource);
+          : buildComfyParameters(request, config, target, info.metadata, seedSource, info.defaultParameters);
       for (const note of built.notes) log("info", note);
 
       const input: Record<string, unknown> = {
         connection_id: target.connectionId,
-        prompt,
+        prompt: built.scenePrompt ?? prompt,
         negativePrompt: built.sampling?.effort === "medium" ? "" : String(request.negativePrompt ?? ""),
         model: built.model ?? target.model,
         parameters: built.parameters,

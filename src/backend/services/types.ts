@@ -216,6 +216,8 @@ export interface LlmService {
  * ---------------------------------------------------------------------------------------------- */
 
 export interface ResolvedImageTarget {
+  /** Saved workflow dimensions that override the planner for this connection. */
+  previewSize?: { width?: number; height?: number };
   connectionId: string;
   connectionName: string;
   /** Lumiverse provider id of the connection ("novelai", "comfyui", ...). */

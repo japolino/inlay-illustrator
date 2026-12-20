@@ -365,7 +365,8 @@ function CountPanel({ app, settings, config, chatId, generateLatest, openOvervie
   const options = sceneOptions(directionMenu);
   const sceneAvailable = options.length > 0;
   const sceneSelection = directionMenu?.selected ?? options[0]?.value ?? "";
-  const sceneLabel = options.find((o) => o.value === sceneSelection)?.label ?? options[0]?.label ?? "";
+  const automatic = config.jevConnection.autoDirection === true;
+  const sceneLabel = automatic ? "Auto · JEV" : options.find((o) => o.value === sceneSelection)?.label ?? options[0]?.label ?? "";
   const floating = config.ui.floatingGenerationCountEnabled;
   const toggleLabel = expanded ? COUNT_LABELS.collapse : COUNT_LABELS.expand;
   const toggleAria = `${toggleLabel}: ${fill(COUNT_LABELS.toggleValue, { mode: MODE_LABEL[view.mode], value: countToggleText(view) })}`;
@@ -392,12 +393,15 @@ function CountPanel({ app, settings, config, chatId, generateLatest, openOvervie
   const failed = saveStatus === "failed" || execution.failed;
   const selectScene = async (id: string) => {
     setMenu("none");
-    if (sceneSaving || id === sceneSelection) return;
+    if (sceneSaving || (!automatic && id === sceneSelection)) return;
     if (!options.some((o) => o.value === id)) return;
     setSceneSaving(true);
     try {
-      const result = await app.call("atelier.instructions.select", { kind: "scene", id });
-      app.applyAtelier(result.state);
+      if (id !== sceneSelection) {
+        const result = await app.call("atelier.instructions.select", { kind: "scene", id });
+        app.applyAtelier(result.state);
+      }
+      if (automatic) await app.updateConfig({ jevConnection: { autoDirection: false } });
     } catch (error) {
       app.notifyError(error);
     } finally {
@@ -527,8 +531,16 @@ function CountPanel({ app, settings, config, chatId, generateLatest, openOvervie
                 </button>
                 {menu === "scene" ? (
                   <div class="ii-am-chat-count__menu ii-am-chat-count__scene-menu" role="menu" aria-label={COUNT_LABELS.sceneMenu}>
+                    <button type="button" role="menuitemradio" aria-checked={automatic} class="ii-am-chat-count__menu-item" disabled={sceneSaving}
+                      title="V6 applies each beat’s own Atelier rules. Edit mappings in Model settings."
+                      onClick={() => {
+                        setMenu("none");
+                        if (automatic || sceneSaving) return;
+                        setSceneSaving(true);
+                        void app.updateConfig({ jevConnection: { autoDirection: true } }).finally(() => setSceneSaving(false));
+                      }}>Auto · JEV (V6)</button>
                     {options.map((option) => (
-                      <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === sceneSelection} class="ii-am-chat-count__menu-item" aria-disabled={sceneSaving ? "true" : undefined} onClick={() => void selectScene(option.value)}>
+                      <button key={option.value} type="button" role="menuitemradio" aria-checked={!automatic && option.value === sceneSelection} class="ii-am-chat-count__menu-item" aria-disabled={sceneSaving ? "true" : undefined} onClick={() => void selectScene(option.value)}>
                         {option.label}
                       </button>
                     ))}

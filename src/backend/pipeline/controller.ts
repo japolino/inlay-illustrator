@@ -93,7 +93,7 @@ import {
 } from "./generate.js";
 import { HostGenerationTracker, isIllustratableMessage, loadMessages, swipeContent, writeSwipeContent, type ChatMessageView } from "./host-chat.js";
 import { formatLabel, labelError, phaseProgress, PIPELINE_TEXT, type Label } from "./labels.js";
-import { bakeMessage, messageSlots, stripForInterceptor, type InterceptorMessage } from "./markup.js";
+import { bakeMessage, cleanMessageContent, messageSlots, stripForInterceptor, type InterceptorMessage } from "./markup.js";
 import { emptySidecar, pruneSidecar, readSidecar, sidecarPath, updateSidecar, type PipelineSidecar } from "./records.js";
 import { selectionSummaryOf } from "./selection-summary.js";
 
@@ -370,6 +370,7 @@ export function createChatPipelineController(services: BackendServices, engine: 
   const finishJob = (job: JobRecord, result: GenerationResultKind, status: JobStatus, error?: RpcError) => {
     const key = k(job.target.chatId, job.planKey);
     job.snapshot.status = status;
+    delete job.snapshot.previews;
     job.snapshot.progress = phaseProgress(result === "completed" ? "completed" : result === "cancelled" ? "cancelled" : "failed");
     job.snapshot.canRetry = status === "error" || status === "partial";
     // A job that never reached its run (blocked) restarts from the message's memory; either way the job keeps what it
@@ -403,10 +404,13 @@ export function createChatPipelineController(services: BackendServices, engine: 
   };
 
   /** AM `Ze` 169476: the target message and swipe must still exist. */
-  const targetGuard = (target: MessageTarget) => async () => {
+  const targetGuard = (target: MessageTarget, source?: string) => async () => {
     const messages = await loadMessages(services.host, target.chatId);
     const { view } = findMessage(messages, target.messageId);
-    if (!view || swipeContent(view, target.swipeIndex) === null) throw Object.assign(new Error(PIPELINE_TEXT.targetChanged.en), { name: "ChatResponseTargetChangedError", retryable: false });
+    const content = view ? swipeContent(view, target.swipeIndex) : null;
+    // Changing a selection only replaces our baked markup. A prose edit invalidates all planned gaps.
+    if (source !== undefined && content !== null && cleanMessageContent(content) !== source) throw new DOMException("Message edited", "AbortError");
+    if (content === null) throw Object.assign(new Error(PIPELINE_TEXT.targetChanged.en), { name: "ChatResponseTargetChangedError", retryable: false });
   };
 
   const nativeVisibility = async (config: InlayConfig, characterId: string) => {
@@ -525,7 +529,110 @@ export function createChatPipelineController(services: BackendServices, engine: 
 
   /* ---------------------------------------------------------------- message job (AM `Or` 173414 + `ur` 173361) */
 
+  // Only the opening gap is speculative. Keep the plan, history and host message
+  // untouched until Lumiverse confirms the target swipe and its text.
+  interface Opening {
+    id: string;
+    messageId: string;
+    text: string;
+    prefix: string;
+    lastSeq: number;
+    controller: AbortController;
+    timer: ReturnType<typeof setTimeout>;
+    task?: Promise<GenerateMessageResult | undefined>;
+    configKey?: string;
+  }
+  const streams = new Map<string, Opening>();
+  function stopOpening(chatId: string, id?: string) {
+    const s = streams.get(chatId);
+    if (!s || (id && s.id !== id)) return;
+    streams.delete(chatId);
+    clearTimeout(s.timer);
+    s.controller.abort();
+  }
+  async function renderOpening(chatId: string, s: Opening) {
+    const signal = s.controller.signal;
+    const [config, settings, active] = await Promise.all([
+      services.storage.loadConfig(), services.storage.loadChatImageGenerationSettings(), services.sources.getActiveChat(),
+    ]);
+    if (signal.aborted || !settings.autoGenerationEnabled || settings.analysisMode !== "single" ||
+        settings.countPolicy.mode !== "fixed" || config.image.provider !== "comfyui" ||
+        (config as { enabled?: boolean }).enabled === false || (active && active.chatId !== chatId)) return;
+    s.configKey = JSON.stringify([config.image, settings]);
+    const [chat, messages, chatData] = await Promise.all([getChat(chatId), loadMessages(services.host, chatId), services.storage.loadChatData(chatId)]);
+    const { index: target, view } = findMessage(messages, s.messageId);
+    if (!view || view.role !== "assistant" || view.swipeId !== 0 || view.content.trim() || signal.aborted) return;
+    const historyId = toHistoryMessageId(view.id, 0);
+    const planKey = illustrationMessageKey(historyId);
+    if (messageBusy(chatId, planKey) || messageLocked(chatId, view.id, planKey)) return;
+    messages[target] = { ...view, content: s.prefix, swipes: [s.prefix] };
+    const characterId = await speakingCharacterId(services, chat, view);
+    const document = await services.storage.loadCharacterDocument(characterId);
+    const built = messageSlots(planKey, s.prefix, nativeDetectorsFor(characterId, "", document));
+    const first = built.slots[0];
+    if (!first || first.index !== 0 || signal.aborted) return;
+    const countPolicy = fixedCountPolicy(1);
+    const staged = new Set<string>();
+    signal.addEventListener("abort", () => {
+      if (!staged.size) return;
+      // A completed speculative image may already be in the provider store.
+      // Never remove a result referenced by a committed history entry.
+      void services.storage.loadChatData(chatId)
+        .then(doc => cleanupImages(chatId, [...staged].map(imageId => ({ imageId, assetName: "opening:" + s.id })), doc.history))
+        .catch(e => log("warn", "Opening image cleanup failed", toRpcError(e)));
+    }, { once: true });
+    const result = await generateMessageIllustrations(
+      { services, engine, ...(options.getModules ? { getModules: options.getModules } : {}), replayOutfits },
+      {
+        chatId, chat, messages, target, swipeIndex: 0, historyId, planKey, clean: built.clean,
+        slots: [first], countPolicy, attemptKind: "automatic", automatic: true,
+        revisionId: "opening:" + s.id, existingEntries: [], deletedSlotIndices: [],
+        jobId: "opening:" + s.id, activityLabel: "Chat", config, settings: { ...settings, countPolicy },
+        onPreviews: frames => { for (const frame of frames) if (frame.imageId) staged.add(frame.imageId); },
+        chatData, signal, assertTarget: async () => { if (signal.aborted || disposed) throw new DOMException("Cancelled", "AbortError"); },
+      },
+    );
+    if (!signal.aborted && !result.cancelled && !result.error && result.entries.length === 1 && result.records.length === 1) return result;
+  }
+
+  function streamEvent(event: string, payload: Record<string, unknown>, chatId: string) {
+    const id = str(payload.generationId);
+    if (disposed || !chatId || !id) return;
+    if (event === "GENERATION_STARTED") {
+      if (payload.backgroundSwipe) return;
+      stopOpening(chatId);
+      if (str(payload.generationType) && payload.generationType !== "normal") return;
+      streams.set(chatId, { id, messageId: str(payload.targetMessageId), text: "", prefix: "", lastSeq: -1,
+        controller: new AbortController(), timer: setTimeout(() => stopOpening(chatId, id), STREAM_WAIT_MAX_MS) });
+      return;
+    }
+    const s = streams.get(chatId);
+    if (!s || s.id !== id || s.task) return;
+    if (event === "GENERATION_IN_PROGRESS") s.messageId ||= str(payload.targetMessageId);
+    else {
+      if (payload.type === "reasoning" || typeof payload.token !== "string") return;
+      if (typeof payload.seq === "number" && payload.seq <= s.lastSeq) return;
+      if (typeof payload.seq === "number") s.lastSeq = payload.seq;
+      if (typeof payload.offset === "number" && payload.offset !== s.text.length) return stopOpening(chatId, id);
+      s.text += payload.token;
+    }
+    if (s.text.length > 16384 || /<(?:think|reasoning|analysis)\b/i.test(s.text)) return stopOpening(chatId, id);
+    if (!s.messageId) return;
+    const text = s.text.trimStart();
+    const gaps = text.matchAll(/\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/gu);
+    gaps.next();
+    const second = gaps.next().value;
+    if (!second) return;
+    s.prefix = text.slice(0, second.index).trimEnd();
+    if (s.prefix.length < 40) return stopOpening(chatId, id);
+    s.task = renderOpening(chatId, s).catch((e) => {
+      if (!s.controller.signal.aborted) log("warn", "Opening illustration deferred to final reply", toRpcError(e));
+      return undefined;
+    });
+  }
+
   interface RunOptions {
+    opening?: Opening;
     automatic: boolean;
     attemptKind?: AttemptKind;
     countPolicy?: CountPolicy;
@@ -701,7 +808,28 @@ export function createChatPipelineController(services: BackendServices, engine: 
       setPhase(job, "analyzing-preset", { imageCount: requestedCount });
       const hasEntries = plan.entries.length > 0 || plan.revisions.some((r) => r.entries.length > 0);
       const activityLabel = opts.automatic ? (hasEntries ? "Regenerate" : "Chat") : attemptKind === "initial" ? "Previous" : "Regenerate";
-      const result: GenerateMessageResult = await generateMessageIllustrations(
+      const opening = opts.automatic ? opts.opening : undefined;
+      let first: GenerateMessageResult | undefined;
+      if (opening?.task && opening.messageId === messageId && swipeIndex === 0 &&
+          opening.configKey === JSON.stringify([config.image, runSettings]) &&
+          content.trimStart().startsWith(opening.prefix) && /^(?:[ \t]*\r?\n[ \t]*\r?\n|\s*$)/u.test(content.trimStart().slice(opening.prefix.length)) && !signal.aborted) {
+        const cancel = () => opening.controller.abort();
+        signal.addEventListener("abort", cancel, { once: true });
+        try { first = await opening.task; } finally { signal.removeEventListener("abort", cancel); }
+        const slot = slots[0];
+        if (first && slot && first.entries[0]?.slotId === slot.slotId && !signal.aborted) {
+          await targetGuard(job.target, built.clean)();
+          first.records = first.records.map((r) => ({ ...r, revisionId }));
+          const entry = first.entries[0]!;
+          job.snapshot.previews = [{ slotId: slot.slotId, slotIndex: slot.index, before: slot.beforeText.slice(-120),
+            after: slot.afterText.slice(0, 120), width: entry.width || 1024, height: entry.height || 1024, imageId: first.records[0]!.imageId }];
+          job.snapshot.completedSlots = 1;
+          emitProgress(job);
+        } else first = undefined;
+      } else opening?.controller.abort();
+      const offset = first ? 1 : 0;
+      const remaining = Math.min(requestedCount, slots.length) - offset;
+      let result: GenerateMessageResult = first && remaining === 0 ? first : await generateMessageIllustrations(
         { services, engine, ...(options.getModules ? { getModules: options.getModules } : {}), replayOutfits },
         {
           chatId,
@@ -712,8 +840,8 @@ export function createChatPipelineController(services: BackendServices, engine: 
           historyId,
           planKey,
           clean: built.clean,
-          slots: revisionSlot ? [revisionSlot] : slots,
-          countPolicy: opts.revision ? fixedCountPolicy(1) : plan.countPolicy,
+          slots: revisionSlot ? [revisionSlot] : slots.slice(offset),
+          countPolicy: opts.revision ? fixedCountPolicy(1) : first ? fixedCountPolicy(remaining) : plan.countPolicy,
           attemptKind,
           automatic: opts.automatic,
           revisionId,
@@ -730,10 +858,22 @@ export function createChatPipelineController(services: BackendServices, engine: 
           settings: runSettings,
           chatData: doc0,
           signal,
-          assertTarget: targetGuard(job.target),
-          onPhase: (phase, detail) => setPhase(job, phase as GenerationPhase, { imageIndex: detail.imageIndex, imageCount: detail.imageCount ?? requestedCount, providerStage: detail.providerStage }),
+          assertTarget: targetGuard(job.target, built.clean),
+          onPhase: (phase, detail) => setPhase(job, phase as GenerationPhase, { imageIndex: detail.imageIndex === undefined ? undefined : detail.imageIndex + offset, imageCount: detail.imageCount === undefined ? requestedCount : detail.imageCount + offset, providerStage: detail.providerStage }),
+          onPreviews: (updates) => {
+            if (signal.aborted || opts.revision) return;
+            const frames = new Map(job.snapshot.previews?.map((p) => [p.slotId, p]));
+            for (const update of updates) {
+              const old = frames.get(update.slotId);
+              if (old?.imageId && !update.imageId) continue;
+              frames.set(update.slotId, { ...update, width: update.width || old?.width || 1024, height: update.height || old?.height || 1024 });
+            }
+            job.snapshot.previews = [...frames.values()].sort((a, b) => a.slotIndex - b.slotIndex);
+            job.snapshot.completedSlots = job.snapshot.previews.filter((p) => p.imageId).length;
+            emitProgress(job);
+          },
           onResolvedCount: (n) => {
-            job.snapshot.requestedCount = n;
+            job.snapshot.requestedCount = n + offset;
           },
           onJevSelection: (selection) => {
             job.snapshot.jevSelection = selection;
@@ -746,6 +886,10 @@ export function createChatPipelineController(services: BackendServices, engine: 
           },
         },
       );
+      if (first && result !== first) {
+        result = { ...result, entries: [...first.entries, ...result.entries], records: [...first.records, ...result.records],
+          assetHints: [...first.assetHints, ...result.assetHints], resolvedCount: result.resolvedCount + 1 };
+      }
       const kept = retryMemory.get(skey);
       if (kept && result.error && result.analyzerCompleted) kept.analyzerCompleted = true;
       else if (kept) delete kept.analyzerCompleted;
@@ -869,6 +1013,10 @@ export function createChatPipelineController(services: BackendServices, engine: 
       const retries = Math.max(0, Math.min(10, (await services.storage.loadConfig()).runtime.generationAutoRetryCount));
       for (let attempt = 0; ; attempt += 1) {
         if (job.controller.signal.aborted) return finishJob(job, "cancelled", "cancelled");
+        if (attempt > 0) {
+          delete job.snapshot.previews;
+          job.snapshot.completedSlots = 0;
+        }
         const outcome = await runMessageOnce(job, current);
         if (outcome.kind === "completed") return finishJob(job, "completed", "success");
         if (outcome.kind === "cancelled") return finishJob(job, "cancelled", "cancelled");
@@ -1574,12 +1722,19 @@ export function createChatPipelineController(services: BackendServices, engine: 
     const payload = rec(raw);
     tracker.ended(payload);
     republishStale(str(payload.chatId));
-    if (disposed || payload.error) return;
     const chatId = str(payload.chatId);
-    const messageId = str(payload.messageId);
-    if (!chatId || !messageId) return;
-    if (!AUTO_GENERATION_TYPES.has(str(payload.generationType).toLowerCase())) return;
+    const stream = streams.get(chatId);
+    const opening = stream && stream.id === str(payload.generationId) ? stream : undefined;
+    if (opening) {
+      streams.delete(chatId);
+      clearTimeout(opening.timer);
+    }
+    let adopted = false;
     try {
+      if (disposed || payload.error) return;
+      const messageId = str(payload.messageId);
+      if (!chatId || !messageId) return;
+      if (!AUTO_GENERATION_TYPES.has(str(payload.generationType).toLowerCase())) return;
       const [settings, config] = await Promise.all([services.storage.loadChatImageGenerationSettings(), services.storage.loadConfig()]);
       if (!settings.autoGenerationEnabled || (config as { enabled?: boolean }).enabled === false) return;
       // AM 215831: no automatic illustration for a chat the user has left (unknown active chat: go ahead).
@@ -1593,20 +1748,36 @@ export function createChatPipelineController(services: BackendServices, engine: 
       const target = { chatId, messageId, swipeIndex: view.swipeId };
       const planKey = illustrationMessageKey(toHistoryMessageId(messageId, view.swipeId));
       if (messageBusy(chatId, planKey) || messageLocked(chatId, messageId, planKey)) return;
-      startMessageJob(target, planKey, { automatic: true });
+      const job = startMessageJob(target, planKey, { automatic: true, opening });
+      if (opening) {
+        adopted = true;
+        void job.done?.then(() => opening.controller.abort(), () => opening.controller.abort());
+      }
     } catch (e) {
       log("error", "Automatic illustration generation failed", toRpcError(e));
+    } finally {
+      if (!adopted) opening?.controller.abort();
     }
   };
 
   const handleHostEvent = async (event: string, raw: unknown): Promise<void> => {
     const payload = rec(raw);
     const chatId = str(payload.chatId) || str(rec(payload.message).chat_id);
+    if (["MESSAGE_DELETED", "MESSAGE_EDITED", "SWIPE_EDITED", "MESSAGE_SWIPED"].includes(event)) stopOpening(chatId);
+    if (event === "CHAT_CHANGED" || event === "CHAT_SWITCHED") {
+      for (const key of streams.keys()) if (key !== chatId) stopOpening(key);
+    }
     switch (event) {
       case "GENERATION_STARTED":
         tracker.started(payload);
+        streamEvent(event, payload, chatId);
+        return;
+      case "STREAM_TOKEN_RECEIVED":
+      case "GENERATION_IN_PROGRESS":
+        streamEvent(event, payload, chatId);
         return;
       case "GENERATION_STOPPED":
+        stopOpening(chatId, str(payload.generationId));
         tracker.ended(payload);
         republishStale(chatId);
         return;
@@ -1678,6 +1849,7 @@ export function createChatPipelineController(services: BackendServices, engine: 
 
     dispose() {
       disposed = true;
+      for (const key of streams.keys()) stopOpening(key);
       for (const job of jobs.values()) if (!job.controller.signal.aborted) job.controller.abort("pipeline-disposed");
       for (const r of publishRetries.values()) clearTimeout(r.timer);
       publishRetries.clear();

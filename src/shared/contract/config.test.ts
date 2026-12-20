@@ -51,6 +51,13 @@ describe("config defaults", () => {
     expect(JSON.stringify(splitConfigForStorage(createDefaultConfig()).model)).toBe("{}");
     expect(mergeStoredConfig(JSON.parse(JSON.stringify(parts)))).toEqual(c);
   });
+  test("Auto direction and only recognized beat mappings survive settings storage", () => {
+    const config = normalizeConfig({ jevConnection: { autoDirection: true, beatGuidelines: { action: " ac ", everyday: "day", unknown: "x", tension: "" } } });
+    const restored = mergeStoredConfig(JSON.parse(JSON.stringify(splitConfigForStorage(config))));
+    expect(restored.jevConnection.autoDirection).toBe(true);
+    expect(restored.jevConnection.beatGuidelines).toEqual({ action: "ac", everyday: "day" });
+    expect(normalizeConfig({}).jevConnection.autoDirection).toBeFalsy();
+  });
   test("a cleared JEV model survives save and reload; an absent one is jev-latest", () => {
     const cleared = normalizeConfig({ jevConnection: { connectionId: "inception", model: "  " } });
     expect(cleared.jevConnection.model).toBe("");

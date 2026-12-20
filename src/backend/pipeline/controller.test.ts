@@ -154,6 +154,16 @@ describe("manual generation, locks, cancel, retry", () => {
     expect(fx.message("m1").content).not.toContain("img-2");
   });
 
+  test("editing the source while an image renders cancels the stale layout", async () => {
+    const { fx, engine, pipeline } = setup();
+    engine.beforeImages = () => { fx.setMessages([{ id: "m1", content: "Edited.\n\nDifferent reply." }]); };
+    const { jobId } = await pipeline.start({ chatId: CHAT_ID, messageId: "m1", swipeIndex: 0 });
+    await waitFor(() => finished(fx, jobId).length > 0);
+    expect(finished(fx, jobId)[0]!.result).toBe("cancelled");
+    expect(fx.message("m1").content).toBe("Edited.\n\nDifferent reply.");
+    expect(Object.keys(fx.chatData.get(CHAT_ID)!.history.entriesById)).toHaveLength(0);
+  });
+
   test("cancel restores the plan status and reports cancelled", async () => {
     const { fx, engine, pipeline } = setup();
     engine.beforeImages = (_n, input) =>

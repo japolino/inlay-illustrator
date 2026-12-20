@@ -379,7 +379,15 @@ export interface AnalyzerSettings {
   maxTokens: number;
 }
 
+export const BEAT_TYPES = ["everyday", "intimacy", "tension", "confrontation", "action", "impact", "reaction", "spectacle", "aftermath"] as const;
+export type BeatType = (typeof BEAT_TYPES)[number];
+
 export interface JevConnectionSettings {
+  /** Disabled by default. Empty mappings use the built-in direction for that beat. */
+  autoDirection?: boolean;
+  /** Auto direction adds one final shot-writing pass per Anima batch unless disabled. */
+  cinematicAnima?: boolean;
+  beatGuidelines?: Partial<Record<BeatType, string>>;
   /** Lumiverse Decision connection id; "" = host default connection. */
   connectionId?: string;
   /** Default of the per-charx "roster preselection" toggle. */
@@ -867,6 +875,11 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
   const jevRaw = asRecord(hasOwn(input, "jevConnection") ? input.jevConnection : merged.jevConnection);
   const jevConnection: JevConnectionSettings = {
     connectionId: trimString(jevRaw.connectionId),
+    ...(jevRaw.autoDirection === true ? { autoDirection: true } : {}),
+    ...(typeof jevRaw.cinematicAnima === "boolean" ? { cinematicAnima: jevRaw.cinematicAnima } : {}),
+    ...(jevRaw.beatGuidelines ? {
+      beatGuidelines: Object.fromEntries(BEAT_TYPES.map((beat) => [beat, trimString(asRecord(jevRaw.beatGuidelines)[beat])]).filter(([, id]) => id)),
+    } : {}),
     rosterSelectionDefault: typeof jevRaw.rosterSelectionDefault === "boolean" ? jevRaw.rosterSelectionDefault : jevRaw.selectionEnabled === true,
     // A cleared field is kept: it selects the connection's model (other providers reject `jev-latest`).
     model: typeof jevRaw.model === "string" ? jevRaw.model.trim() : DEFAULT_JEV_MODEL,

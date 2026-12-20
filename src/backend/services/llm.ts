@@ -772,7 +772,9 @@ export function createLlmService(deps: LlmServiceDeps): LlmService {
         }
         options.onRetry?.({ attempt, total: retries, error: llmErrorToRpc(classified) });
         log("warn", `${request.purpose}: retry ${attempt}/${retries} after ${classified.code}${context}.`, classified.message);
-        await wait(RETRY_DELAY_MS, options.signal);
+        // A second request immediately after planning can hit shared Vertex capacity.
+        const backoff = request.purpose === "anima-direction" && classified.httpStatus === 429;
+        await wait(backoff ? Math.min(30000, 5000 * 3 ** (attempt - 1)) : RETRY_DELAY_MS, options.signal);
       }
     }
   }

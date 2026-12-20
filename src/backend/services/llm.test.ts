@@ -179,6 +179,13 @@ describe("llm service", () => {
     expect(responseFormat(4)).toEqual({ type: "json_object" });
   });
 
+  test("Anima direction gives capacity errors time to clear before the next attempt", async () => {
+    const { fake, llm, sleeps } = setup({ runtime: { generationAutoRetryCount: 2 } });
+    fake.scriptLlm(new Error("failed (429): busy"), new Error("failed (429): busy"), { content: "{}" });
+    await llm.complete({ purpose: "anima-direction", messages: [], responseMode: "json" });
+    expect(sleeps).toEqual([5000, 15000]);
+  });
+
   test("retries retryable errors with a fixed 100 ms delay, stops on non-retryable", async () => {
     const { fake, llm, sleeps } = setup({ runtime: { generationAutoRetryCount: 2 } });
     fake.scriptLlm(new Error("failed (503): overloaded"), new TypeError("fetch failed"), { content: "not json" });

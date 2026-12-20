@@ -8,8 +8,11 @@
  * `buildRuntimeConfig(global, document)`, personas from Lumiverse, chat messages before the target (stripped of our
  * markup), continuity rebuilt from the chat data checkpoints at the target message (AM 0.9.90: no accumulated actor state).
  */
+import { directBeats } from "./beat-direction.js";
+import type { IllustrationPreview } from "../../shared/contract/rpc.js";
 import type { RequestGround } from "./providers.js";
 import type { Infill } from "./scene-infill.js";
+import { createAnimaDirector } from "./anima-director.js";
 import {
   applyAtelierOverlay,
   buildRuntimeConfig,
@@ -178,6 +181,7 @@ export interface GenerateMessageRequest {
   /** Throws when the target message/swipe is no longer current (AM `Ze` 169476). */
   assertTarget: () => Promise<void>;
   onPhase?: (phase: string, detail: { imageIndex?: number; imageCount?: number; providerStage?: string }) => void;
+  onPreviews?: (updates: IllustrationPreview[]) => void;
   onResolvedCount?: (count: number) => void;
   onJevSelection?: (selection: JevSelectionProgress) => void;
   /** Engine retry state: image request retry counter + retry errors (AM session `imageRetry` / `retryErrors`). */
@@ -429,7 +433,7 @@ export async function generateMessageIllustrations(deps: GeneratorDeps, req: Gen
   const config = created.some((f) => f.persona && f.added)
     ? { ...req.config, characterPrompt: { ...req.config.characterPrompt, personaSettings: (await services.storage.loadConfig()).characterPrompt.personaSettings } }
     : req.config;
-  const { formRestart: _again, ...second } = await generateOnce(deps, { ...req, config }, { created, allowProposals: false });
+  const { formRestart: _again, ...second } = await generateOnce(deps, { ...req, config, analysisConfig: first.analysisConfig }, { created, allowProposals: false });
   return second;
 }
 
@@ -504,7 +508,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     const runtime = decorate(auto ? (auto.store.getCurrentSnapshot() as Rec) : (buildRuntimeConfig(config, primaryDoc, { resolvedImageModel: imageTarget.model }) as unknown as Rec));
     const getConfig = () => (auto ? decorate(auto.store.getCurrentSnapshot() as Rec) : runtime) as unknown as AssetMaidConfig;
     const amConfig = runtime as unknown as AssetMaidConfig;
-    const analysisConfig: unknown = req.analysisConfig ?? amConfig;
+    const analysisConfig: unknown = req.analysisConfig ?? await directBeats(services, req, runtime);
     const sourceId = primaryId;
     const ne = resolveSourceGenerationSettings(amConfig, sourceId);
     const fixedRating = resolveSourceFixedRating(amConfig, sourceId);
@@ -671,7 +675,23 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
           return prepared;
         }
       : undefined;
+    const preview = (slot: ParagraphSlot, width: number, height: number, imageId?: string): IllustrationPreview => ({
+      slotId: slot.slotId, slotIndex: slot.index, before: slot.beforeText.slice(-120), after: slot.afterText.slice(0, 120),
+      width, height, ...(imageId ? { imageId } : {}),
+    });
     const input: Rec = {
+      directAnimaBatch: engineProvider === "comfy-ui"
+        ? createAnimaDirector(services, req, analysisConfig, ne, idLabel, imageTarget.previewSize)
+        : undefined,
+      onBatchPlanned: (items: readonly unknown[]) => {
+        const planned = items.flatMap((item) => {
+          const index = Number(rec(rec(item).decision).slot_number);
+          const slot = req.slots.find((s) => s.index === index);
+          const size = resolveImageSize(rec(rec(item).promptPlan).sizeId, config.runtime.customImageSizes as never) ?? execution.resolution;
+          return slot && size && !skipSlotIndexes.includes(index) ? [preview(slot, imageTarget.previewSize?.width ?? size.width, imageTarget.previewSize?.height ?? size.height)] : [];
+        });
+        if (planned.length) req.onPreviews?.(planned);
+      },
       automaticRetryManaged: true,
       imageRetryCount: config.runtime.generationAutoRetryCount,
       generationType: generationTypeFor(origin, !req.automatic, !!req.revision),
@@ -834,6 +854,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
           ...(analysis ? { analysis } : {}),
         });
         entries.push(entry);
+        req.onPreviews?.([preview(slot, width, height, imageId)]);
       },
       skipSlotNumbers: skipSlotIndexes,
       cancelPrevious: true,
