@@ -26,9 +26,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -465,7 +465,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -474,7 +474,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -505,9 +505,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-ec48fb4a012350cd",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-6c6f45b97b3ff78e"
+     "messages": "fnv1a64-87da147bff6dc5bd",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-6a6750584e3eb116"
     }
    }
   ],
@@ -812,7 +812,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -821,7 +821,7 @@
     ],
     "characterCoordinates": "persona-automatic"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -852,9 +852,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-744c1b86a2010f2b",
-     "schema": "fnv1a64-cc31d8acd1e241d9",
-     "cachePartition": "fnv1a64-2e8353b3aebffae0"
+     "messages": "fnv1a64-f3ccec8a57330ac6",
+     "schema": "fnv1a64-38f66fee9c58cc94",
+     "cachePartition": "fnv1a64-a1eb6b5ce0b4a455"
     }
    }
   ],
@@ -1258,11 +1258,11 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-6b3f333b248a5086",
+   "requestPayload": "fnv1a64-6b4c046f22b342f3",
    "localProjection": {
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -1293,9 +1293,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-9ecab3062b2dd75c",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-0290ee159efc3c57"
+     "messages": "fnv1a64-965fc9b349b205b4",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-a148d4237d880c77"
     }
    }
   ],
@@ -1693,7 +1693,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -1702,7 +1702,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -1733,9 +1733,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-a97c1eb03eb92f35",
-     "schema": "fnv1a64-c99bbf5f8bad9f07",
-     "cachePartition": "fnv1a64-9fefff2a2a9ad616"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -1951,7 +1951,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-b46e66c5a91e23e8",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -1960,7 +1960,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -1991,9 +1991,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -2271,7 +2271,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -2280,7 +2280,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -2311,9 +2311,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -2354,7 +2354,7 @@
         }
        ],
        "freeTags": [],
-       "instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
        "comicPageInstruction": "",
        "comicPageModifiers": [],
        "comicPanels": [],
@@ -2456,12 +2456,6 @@
         "impact": "degraded",
         "path": "$.illustrations[0].frame_placement.sizeId",
         "message": "Omitted an unavailable Analyzer sizeId; the Free Scene compiler will use its local size resolver."
-       },
-       {
-        "code": "instruction-truncated",
-        "impact": "degraded",
-        "path": "$.illustrations[0].frame_placement.instruction",
-        "message": "Truncated an instruction to the channel limit of 100 characters."
        },
        {
         "code": "scene-rating-defaulted",
@@ -2663,7 +2657,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -2672,7 +2666,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -2703,9 +2697,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -2772,9 +2766,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -2825,9 +2819,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -3210,7 +3204,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -3219,7 +3213,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -3250,9 +3244,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e58662a967da6f1f",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b576c842cfc30a8c"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -3635,7 +3629,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -3644,7 +3638,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -3675,9 +3669,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-ed3f5d5686e99a55",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-2e6b26d225bf38a6"
+     "messages": "fnv1a64-4aa7dd4fbfdad4b8",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-da9693a6c2f3d713"
     }
    }
   ],
@@ -4114,7 +4108,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -4123,7 +4117,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -4154,9 +4148,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-584cf2b2cb6e66da",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-3781c83877fbd1d9"
+     "messages": "fnv1a64-214ae8fae99c8e8a",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-b5ddbaea0e50e601"
     }
    }
   ],
@@ -4377,7 +4371,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-c344255f9cc7d66c",
+   "requestPayload": "fnv1a64-f171725aec0bdb7c",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -4386,7 +4380,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -4419,9 +4413,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-28362b19332ba057",
-     "schema": "fnv1a64-e3706e91f82d9a05",
-     "cachePartition": "fnv1a64-b3651e59164b2954"
+     "messages": "fnv1a64-44fb28ba702bad5f",
+     "schema": "fnv1a64-2ba3c8f35948dee3",
+     "cachePartition": "fnv1a64-393db8492d0c4b44"
     }
    }
   ],
@@ -4858,7 +4852,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-420a363b97613771",
+   "requestPayload": "fnv1a64-7b50373cea25e4e1",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -4867,7 +4861,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -4906,9 +4900,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-e6edd1f9bf500b03",
-     "schema": "fnv1a64-af52a71edf55045d",
-     "cachePartition": "fnv1a64-618f4f44a5f96b67"
+     "messages": "fnv1a64-8d7257163079be9c",
+     "schema": "fnv1a64-42106cef4dc2daa3",
+     "cachePartition": "fnv1a64-ac2de236067e09a8"
     }
    }
   ],
@@ -5193,7 +5187,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-cb8082738421d4ff",
+   "requestPayload": "fnv1a64-8a000d07ec34977f",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -5202,7 +5196,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -5241,9 +5235,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-2099eb0260b1397e",
-     "schema": "fnv1a64-a74025470b7f2e0b",
-     "cachePartition": "fnv1a64-a82ce2f7be59954f"
+     "messages": "fnv1a64-7c780b7cbbfb93e4",
+     "schema": "fnv1a64-4eaffd70af94f8bb",
+     "cachePartition": "fnv1a64-de67c973312db385"
     }
    }
   ],
@@ -5570,7 +5564,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-cb8082738421d4ff",
+   "requestPayload": "fnv1a64-8a000d07ec34977f",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -5579,7 +5573,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  },
@@ -5620,9 +5614,9 @@
      }
     },
     "hashes": {
-     "messages": "fnv1a64-3cd1f33f8c32c6de",
-     "schema": "fnv1a64-a74025470b7f2e0b",
-     "cachePartition": "fnv1a64-2a6a6eae8bc5c26f"
+     "messages": "fnv1a64-7c780b7cbbfb93e4",
+     "schema": "fnv1a64-4eaffd70af94f8bb",
+     "cachePartition": "fnv1a64-de67c973312db385"
     }
    }
   ],
@@ -5949,7 +5943,7 @@
     "actor.m0ais.6ynrym": "lore:bob",
     "actor.1fmv888.fk4pvw": "persona::p1"
    },
-   "requestPayload": "fnv1a64-cb8082738421d4ff",
+   "requestPayload": "fnv1a64-8a000d07ec34977f",
    "localProjection": {
     "allowedSizeIds": [
      1,
@@ -5958,7 +5952,7 @@
     ],
     "characterCoordinates": "fixed"
    },
-   "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+   "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
   },
   "error": null
  }

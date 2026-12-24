@@ -11,8 +11,6 @@ import {
   formatAnimaFlatPrompt as coreFormatAnimaFlat,
   parseAnimaPromptNodes as coreParseAnima,
   attachActorIdsToCharacterPrompts as coreAttachActorIds,
-  ANIMA_DEFAULT_POSITIVE_PREFIX as coreAnimaPos,
-  ANIMA_DEFAULT_NEGATIVE_PREFIX as coreAnimaNeg,
   IMAGE_PROVIDER_TABLE as coreProviderTable,
   BUNDLED_ANIMA_WORKFLOW_PROFILE as bundledComfyProfile,
   resolveComfyWorkflowProfile as resolveComfyProfile,
@@ -21,19 +19,18 @@ import {
 } from "../core/asset-maid-core";
 import type { AnimaDiagnostic, ComfyWorkflowProfile, ImageActor, ProviderPrompt, ProviderPromptInput } from "./types";
 
-/** "masterpiece, best quality, score_7, safe" (`$8` @4811). */
-export const ANIMA_DEFAULT_POSITIVE_PREFIX: string = coreAnimaPos;
-/** "worst quality, low quality, score_1, ... chromatic aberration" (`B8` @4812). */
-export const ANIMA_DEFAULT_NEGATIVE_PREFIX: string = coreAnimaNeg;
+/** The 0.9.93.2 formatter reads both prefixes from the caller. Inlay supplies the saved style. */
+export const ANIMA_DEFAULT_POSITIVE_PREFIX: string = "";
+export const ANIMA_DEFAULT_NEGATIVE_PREFIX: string = "";
 /** Provider capability table (`F0` @4653): `novelai` and `comfy-ui` only (Chan Server removed in 0.9.90). */
-export const IMAGE_PROVIDER_TABLE = coreProviderTable as unknown as Readonly<
+export const IMAGE_PROVIDER_TABLE = { novelai: coreProviderTable.novelai, "comfy-ui": coreProviderTable["comfy-ui"] } as unknown as Readonly<
   Record<string, { label: string; capabilities: { promptCodecId: "novelai-structured" | "anima-flat"; referenceUiMode: string; outfitImageGeneration: string } }>
 >;
 /** Bundled Anima (ComfyUI) workflow profile (`P4` @154823). */
 export const BUNDLED_COMFY_WORKFLOW_PROFILE = bundledComfyProfile as ComfyWorkflowProfile;
 
 /** Formatter table (`wgt` @156432): novelai -> `ygt`; comfy-ui -> Anima with the workflow profile. */
-export const PROVIDER_PROMPT_FORMATTERS = coreFormatters as Readonly<Record<string, (input: ProviderPromptInput) => ProviderPrompt>>;
+export const PROVIDER_PROMPT_FORMATTERS = { novelai: coreFormatters.novelai, "comfy-ui": coreFormatters["comfy-ui"] } as Readonly<Record<string, (input: ProviderPromptInput) => ProviderPrompt>>;
 
 /**
  * Format the provider prompt for one image. Throws for a V5 plan with a non-NovelAI provider and for comfy-ui
@@ -66,7 +63,7 @@ export function buildAnimaFlatPrompts(input: ProviderPromptInput): {
 
 /**
  * Convert one NovelAI-syntax positive/negative pair to Anima text with prefixes
- * (`undefined` prefix = default `$8`/`B8`, "" = none). Original: `MG` @155060.
+ * (missing or empty prefix means none). Original: `MG` in 0.9.93.2.
  */
 export function formatAnimaFlatPrompt(input: {
   positivePrompt: string;

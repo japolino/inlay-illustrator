@@ -96,6 +96,8 @@ import { formatLabel, labelError, phaseProgress, PIPELINE_TEXT, type Label } fro
 import { bakeMessage, cleanMessageContent, messageSlots, stripForInterceptor, type InterceptorMessage } from "./markup.js";
 import { emptySidecar, pruneSidecar, readSidecar, sidecarPath, updateSidecar, type PipelineSidecar } from "./records.js";
 import { selectionSummaryOf } from "./selection-summary.js";
+import { readLayout, readLayoutEdit } from "../../shared/scene-layout.js";
+import { readSceneReference } from "./scene-reference.js";
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
@@ -1288,6 +1290,32 @@ export function createChatPipelineController(services: BackendServices, engine: 
       const keepSeed = !!overrides?.seedFixed;
       const rebuilt = await applyArtistAndOutfits(chatId, record, overrides);
       const request = regenerationRequest(record, overrides, keepSeed, config, slotId, rebuilt, !!explicit);
+      if (request.provider === "comfy-ui" && target.sceneLayoutEnabled) {
+        if (overrides?.useSceneLayout !== false && record.sceneLayout) {
+          const original = readLayout(record.sceneLayout);
+          const edit = explicit?.sceneLayoutEdit;
+          if (edit) {
+            const scene = original && edit.entryId === source.entryId && source.entryId === record.entryId
+              ? readLayoutEdit(original, edit.scene) : undefined;
+            if (!scene) fail("conflict", "This layout no longer matches the selected image. Reopen it before adjusting the shot.");
+            request.sceneLayout = scene;
+          } else request.sceneLayout = original;
+        }
+        const ref = readSceneReference(record.sceneReference);
+        if (ref && config.runtime.comfyuiCharacterReferenceEnabled && ref.connectionId === target.connectionId
+            && ref.workflowId === (target.comfyuiWorkflowId ?? "") && !overrides?.excludedCharacterIndexes?.length
+            && !(ref.role === "outfit" && Object.keys(overrides?.outfitByActor ?? {}).length)) {
+          try {
+            const source = await services.imageBytes.getAsset(ref.asset, { signal });
+            request[ref.role === "outfit" ? "outfitReference" : "characterReference"] = { ...source, inlayAsset: ref.asset };
+            request.reuseSceneReference = true;
+          } catch (error) {
+            if (signal.aborted) throw error;
+            services.events.emit("notice", { tone: "warning", key: "scene-ref:" + record.entryId,
+              message: "The original reference is unavailable. Regenerating without that asset." });
+          }
+        }
+      }
       const chat = await getChat(chatId);
       const messages = await loadMessages(services.host, chatId);
       const characterId = await speakingCharacterId(services, chat, findMessage(messages, job.target.messageId).view);
@@ -1382,6 +1410,8 @@ export function createChatPipelineController(services: BackendServices, engine: 
           positivePrompt: str(result.effectivePrompt) || str(finalized.positivePrompt) || String(request.prompt ?? ""),
           negativePrompt: String(request.negativePrompt ?? ""),
           sentParameters: rec(meta.sentParameters),
+          sceneLayout: readLayout(meta.sceneLayout),
+          sceneReference: readSceneReference(meta.sceneReference),
           ...(meta.novelaiSampling ? { novelaiSampling: meta.novelaiSampling as GenerationRecord["novelaiSampling"] } : {}),
           generationOrigin: "regenerate",
           parentEntryId: source.entryId,
@@ -1548,6 +1578,8 @@ export function createChatPipelineController(services: BackendServices, engine: 
     const entry = entryId ? resolved.entries.find((e) => e.entryId === entryId) : resolved.defaultEntry;
     if (!entry) fail("not-found", `Image History entry not found: ${entryId}`);
     const record = sidecar.records[entry.entryId] ?? null;
+    const layout = readLayout(record?.sceneLayout);
+    const sceneLayoutAvailable = !!layout && await services.images.resolveTarget().then(t => !!t.sceneLayoutEnabled, () => false);
     const draft = sidecar.drafts[slotId]?.overrides;
     const provider = record ? providerOf(record) : entry.kind === "original" ? "original" : "novelai";
     const imageId = imageIdFromResultUrl(entry.savedPath) ?? "";
@@ -1569,6 +1601,7 @@ export function createChatPipelineController(services: BackendServices, engine: 
       seed: draft?.seed ?? record?.seed ?? "",
       seedFixed: draft?.seedFixed ?? false,
       generationProvider: provider,
+      ...(layout ? { sceneLayout: layout, sceneLayoutAvailable } : {}),
       promptCodec: provider === "original" ? null : provider === "other" ? "anima-flat" : promptCodecForProvider(provider),
       positivePrompt: draft?.positivePrompt ?? record?.positivePrompt ?? "",
       negativePrompt: draft?.negativePrompt ?? record?.negativePrompt ?? "",

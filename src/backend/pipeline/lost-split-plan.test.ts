@@ -104,9 +104,9 @@ describe("a partial split run whose stored analysis plan is gone", () => {
     // The refused resume asked to skip the saved slot; the restart asks for the missing image only, over the other slots.
     expect(engine.runs.length).toBe(3);
     const [, refused, restart] = engine.runs.map((r) => r.input as Any);
-    expect(refused.skipSlotNumbers).toEqual([0]);
+    expect(refused.resume.handledSlots).toEqual([0]);
     expect(refused.analyzerInput.checkpointPolicy).toBe("resume");
-    expect(restart.skipSlotNumbers).toEqual([]);
+    expect(restart.resume).toBeUndefined();
     expect(restart.analyzerInput.checkpointPolicy).toBe("restart-analysis");
     expect(restart.analyzerInput.context.candidateSlots.some((s: Any) => s.slot_number === 0)).toBe(false);
     expect([restart.analyzerInput.context.targetImageCount, restart.analyzerInput.context.splitAnalysis.totalCount]).toEqual([1, 1]);

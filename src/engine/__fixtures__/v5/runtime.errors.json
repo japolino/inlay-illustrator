@@ -373,7 +373,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -409,7 +409,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -545,11 +545,195 @@
     },
     {
      "rule": {
+      "id": "rule:fnv1a64-235d5f6f7723d8ec",
+      "source": {
+       "kind": "stage",
+       "stage": "actor_detail",
+       "sourcePath": "raw.stages.actor_detail.rules[0]"
+      },
+      "phases": [
+       "candidate",
+       "result"
+      ],
+      "rule": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       },
+       "when": {
+        "attribute": {
+         "actor.outfit.nude": true
+        }
+       }
+      },
+      "attributeEffects": [],
+      "effects": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       }
+      },
+      "condition": {
+       "attribute": {
+        "actor.outfit.nude": true
+       }
+      }
+     },
+     "owner": {
+      "kind": "actor",
+      "actorId": "actor_1",
+      "placementIndex": 0
+     },
+     "chanceOwner": {
+      "kind": "actor",
+      "actorId": "actor_1",
+      "placementIndex": 0
+     },
+     "sourceOptions": []
+    },
+    {
+     "rule": {
+      "id": "rule:fnv1a64-235d5f6f7723d8ec",
+      "source": {
+       "kind": "stage",
+       "stage": "actor_detail",
+       "sourcePath": "raw.stages.actor_detail.rules[0]"
+      },
+      "phases": [
+       "candidate",
+       "result"
+      ],
+      "rule": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       },
+       "when": {
+        "attribute": {
+         "actor.outfit.nude": true
+        }
+       }
+      },
+      "attributeEffects": [],
+      "effects": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       }
+      },
+      "condition": {
+       "attribute": {
+        "actor.outfit.nude": true
+       }
+      }
+     },
+     "owner": {
+      "kind": "actor",
+      "actorId": "actor_2",
+      "placementIndex": 1
+     },
+     "chanceOwner": {
+      "kind": "actor",
+      "actorId": "actor_2",
+      "placementIndex": 1
+     },
+     "sourceOptions": []
+    },
+    {
+     "rule": {
       "id": "rule:fnv1a64-5a7827bdbb7762e2",
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[2]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[2]"
       },
       "phases": [
        "candidate"
@@ -658,7 +842,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[2]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[2]"
       },
       "phases": [
        "candidate"
@@ -767,7 +951,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -803,7 +987,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -839,7 +1023,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[1]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[1]"
       },
       "phases": [
        "candidate"
@@ -914,7 +1098,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[1]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[1]"
       },
       "phases": [
        "candidate"
@@ -982,132 +1166,6 @@
      "sourceOptions": [
       "cowboy_shot"
      ]
-    },
-    {
-     "rule": {
-      "id": "rule:fnv1a64-c1e40615e24cfa7f",
-      "source": {
-       "kind": "stage",
-       "stage": "actor_detail",
-       "sourcePath": "raw.stages.actor_detail.rules[0]"
-      },
-      "phases": [
-       "result"
-      ],
-      "rule": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       },
-       "when": {
-        "attribute": {
-         "actor.outfit.nude": true
-        }
-       }
-      },
-      "attributeEffects": [],
-      "effects": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       }
-      },
-      "condition": {
-       "attribute": {
-        "actor.outfit.nude": true
-       }
-      }
-     },
-     "owner": {
-      "kind": "actor",
-      "actorId": "actor_1",
-      "placementIndex": 0
-     },
-     "chanceOwner": {
-      "kind": "actor",
-      "actorId": "actor_1",
-      "placementIndex": 0
-     },
-     "sourceOptions": []
-    },
-    {
-     "rule": {
-      "id": "rule:fnv1a64-c1e40615e24cfa7f",
-      "source": {
-       "kind": "stage",
-       "stage": "actor_detail",
-       "sourcePath": "raw.stages.actor_detail.rules[0]"
-      },
-      "phases": [
-       "result"
-      ],
-      "rule": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       },
-       "when": {
-        "attribute": {
-         "actor.outfit.nude": true
-        }
-       }
-      },
-      "attributeEffects": [],
-      "effects": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       }
-      },
-      "condition": {
-       "attribute": {
-        "actor.outfit.nude": true
-       }
-      }
-     },
-     "owner": {
-      "kind": "actor",
-      "actorId": "actor_2",
-      "placementIndex": 1
-     },
-     "chanceOwner": {
-      "kind": "actor",
-      "actorId": "actor_2",
-      "placementIndex": 1
-     },
-     "sourceOptions": []
     }
    ],
    "ruleContext": {
@@ -1162,6 +1220,7 @@
     "actor:actor_2:1:action.general": []
    },
    "allowedModifierDefinitionIds": [
+    "action.clothing",
     "camera.view",
     "effect.motion",
     "environment.condition",
@@ -1188,6 +1247,8 @@
     "state.body.surface",
     "state.clothing.arrangement",
     "state.clothing.condition",
+    "state.clothing.coverage.lower",
+    "state.clothing.coverage.upper",
     "state.hair.condition"
    ],
    "placements": [],
@@ -1205,6 +1266,189 @@
     "instruction": "Eye-level camera at the gate facing both actors.",
     "sizeId": 2,
     "sizeSource": "analyzer"
+   },
+   "pendingCommonRules": {
+    "slotNumber": 0,
+    "status": "recovered",
+    "presentationMode": "single-frame",
+    "actors": [
+     {
+      "actorId": "actor_1",
+      "candidateKey": "actor.g00nx3.1d3zc2v",
+      "formId": "form_default",
+      "sex": "female",
+      "continuityIdentity": {
+       "kind": "lorebook_prompt_key",
+       "value": "lore:alice"
+      },
+      "outfit": {
+       "selectedId": "outfit_1"
+      }
+     },
+     {
+      "actorId": "actor_2",
+      "candidateKey": "actor.1fmv888.fk4pvw",
+      "formId": "form_default",
+      "sex": "male",
+      "continuityIdentity": {
+       "kind": "persona_reference",
+       "value": "persona::p1"
+      },
+      "outfit": {
+       "selectedId": "outfit_1"
+      }
+     }
+    ],
+    "interactions": [
+     {
+      "interactionRef": "interaction:0",
+      "id": "arm_hug",
+      "mode": "directed",
+      "sourceActorId": "actor_1",
+      "targetActorId": "actor_2",
+      "bindingStatus": "complete",
+      "unresolvedActorRefs": [],
+      "modifiers": []
+     },
+     {
+      "interactionRef": "interaction:1",
+      "id": "sleeve_grab",
+      "mode": "directed",
+      "sourceActorId": "actor_1",
+      "targetActorId": "actor_2",
+      "bindingStatus": "complete",
+      "unresolvedActorRefs": [],
+      "modifiers": []
+     }
+    ],
+    "location": {
+     "modifiers": [
+      {
+       "id": "scene.rating",
+       "options": [
+        "sfw"
+       ]
+      },
+      {
+       "id": "environment.setting",
+       "options": [
+        "outdoors"
+       ]
+      },
+      {
+       "id": "environment.time",
+       "options": [
+        "morning"
+       ]
+      }
+     ],
+     "freeTags": [
+      "school_gate",
+      "cherry_blossoms"
+     ],
+     "instruction": "Brick school gate with morning sunlight.",
+     "comicPageInstruction": "",
+     "comicPageModifiers": [],
+     "comicPanels": [],
+     "comicCrossPanelActors": []
+    },
+    "analyzerSizeId": 2,
+    "framePlacement": [],
+    "actorDetails": [
+     {
+      "actorId": "actor_1",
+      "placementIndex": 0,
+      "actions": [],
+      "modifiers": [
+       {
+        "id": "gaze.direction",
+        "options": [
+         "looking_at_another"
+        ]
+       },
+       {
+        "id": "expression.general",
+        "options": [
+         "light_smile"
+        ]
+       },
+       {
+        "id": "expression.mouth.openness",
+        "options": [
+         "open_mouth"
+        ]
+       },
+       {
+        "id": "pose.body",
+        "options": [
+         "standing"
+        ]
+       },
+       {
+        "id": "framing.crop",
+        "options": [
+         "cowboy_shot"
+        ]
+       }
+      ],
+      "poseInstruction": "leaning forward slightly",
+      "objects": [],
+      "dialogueInstruction": ""
+     },
+     {
+      "actorId": "actor_2",
+      "placementIndex": 1,
+      "actions": [],
+      "modifiers": [
+       {
+        "id": "expression.general",
+        "options": [
+         "surprised"
+        ]
+       },
+       {
+        "id": "pose.body",
+        "options": [
+         "standing"
+        ]
+       },
+       {
+        "id": "framing.crop",
+        "options": [
+         "cowboy_shot"
+        ]
+       }
+      ],
+      "poseInstruction": "",
+      "objects": [],
+      "dialogueInstruction": ""
+     }
+    ],
+    "camera": {
+     "modifiers": [
+      {
+       "id": "camera.view",
+       "options": [
+        "from_side"
+       ]
+      }
+     ],
+     "instruction": "Eye-level camera at the gate facing both actors."
+    },
+    "diagnostics": [
+     {
+      "code": "tag-canonicalized",
+      "impact": "recovered",
+      "path": "$.illustrations[0].frame_placement.freeTags[0]",
+      "message": "Canonicalized a free tag to 'school_gate'."
+     },
+     {
+      "code": "tag-canonicalized",
+      "impact": "recovered",
+      "path": "$.illustrations[0].frame_placement.freeTags[1]",
+      "message": "Canonicalized a free tag to 'cherry_blossoms'."
+     }
+    ]
    }
   },
   "error": null
@@ -1626,7 +1870,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -1662,7 +1906,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -1798,11 +2042,195 @@
     },
     {
      "rule": {
+      "id": "rule:fnv1a64-235d5f6f7723d8ec",
+      "source": {
+       "kind": "stage",
+       "stage": "actor_detail",
+       "sourcePath": "raw.stages.actor_detail.rules[0]"
+      },
+      "phases": [
+       "candidate",
+       "result"
+      ],
+      "rule": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       },
+       "when": {
+        "attribute": {
+         "actor.outfit.nude": true
+        }
+       }
+      },
+      "attributeEffects": [],
+      "effects": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       }
+      },
+      "condition": {
+       "attribute": {
+        "actor.outfit.nude": true
+       }
+      }
+     },
+     "owner": {
+      "kind": "actor",
+      "actorId": "actor_1",
+      "placementIndex": 0
+     },
+     "chanceOwner": {
+      "kind": "actor",
+      "actorId": "actor_1",
+      "placementIndex": 0
+     },
+     "sourceOptions": []
+    },
+    {
+     "rule": {
+      "id": "rule:fnv1a64-235d5f6f7723d8ec",
+      "source": {
+       "kind": "stage",
+       "stage": "actor_detail",
+       "sourcePath": "raw.stages.actor_detail.rules[0]"
+      },
+      "phases": [
+       "candidate",
+       "result"
+      ],
+      "rule": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       },
+       "when": {
+        "attribute": {
+         "actor.outfit.nude": true
+        }
+       }
+      },
+      "attributeEffects": [],
+      "effects": {
+       "only": {
+        "option": {
+         "state.clothing.coverage.lower": [
+          "bottomless"
+         ],
+         "state.clothing.coverage.upper": [
+          "topless"
+         ]
+        }
+       },
+       "remove": {
+        "continuity": {
+         "modifier": [
+          "state.clothing.condition",
+          "state.clothing.arrangement",
+          "state.clothing.coverage.upper",
+          "state.clothing.coverage.lower",
+          "action.clothing"
+         ]
+        },
+        "modifier": [
+         "state.clothing.condition",
+         "state.clothing.arrangement",
+         "action.clothing"
+        ]
+       }
+      },
+      "condition": {
+       "attribute": {
+        "actor.outfit.nude": true
+       }
+      }
+     },
+     "owner": {
+      "kind": "actor",
+      "actorId": "actor_2",
+      "placementIndex": 1
+     },
+     "chanceOwner": {
+      "kind": "actor",
+      "actorId": "actor_2",
+      "placementIndex": 1
+     },
+     "sourceOptions": []
+    },
+    {
+     "rule": {
       "id": "rule:fnv1a64-5a7827bdbb7762e2",
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[2]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[2]"
       },
       "phases": [
        "candidate"
@@ -1911,7 +2339,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[2]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[2]"
       },
       "phases": [
        "candidate"
@@ -2020,7 +2448,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -2056,7 +2484,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[0]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[0]"
       },
       "phases": [
        "weight"
@@ -2092,7 +2520,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[1]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[1]"
       },
       "phases": [
        "candidate"
@@ -2167,7 +2595,7 @@
       "source": {
        "kind": "definition",
        "definitionId": "framing.crop",
-       "sourcePath": "raw.modifierLibrary.closed[21].rules[1]"
+       "sourcePath": "raw.modifierLibrary.closed[24].rules[1]"
       },
       "phases": [
        "candidate"
@@ -2235,132 +2663,6 @@
      "sourceOptions": [
       "cowboy_shot"
      ]
-    },
-    {
-     "rule": {
-      "id": "rule:fnv1a64-c1e40615e24cfa7f",
-      "source": {
-       "kind": "stage",
-       "stage": "actor_detail",
-       "sourcePath": "raw.stages.actor_detail.rules[0]"
-      },
-      "phases": [
-       "result"
-      ],
-      "rule": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       },
-       "when": {
-        "attribute": {
-         "actor.outfit.nude": true
-        }
-       }
-      },
-      "attributeEffects": [],
-      "effects": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       }
-      },
-      "condition": {
-       "attribute": {
-        "actor.outfit.nude": true
-       }
-      }
-     },
-     "owner": {
-      "kind": "actor",
-      "actorId": "actor_1",
-      "placementIndex": 0
-     },
-     "chanceOwner": {
-      "kind": "actor",
-      "actorId": "actor_1",
-      "placementIndex": 0
-     },
-     "sourceOptions": []
-    },
-    {
-     "rule": {
-      "id": "rule:fnv1a64-c1e40615e24cfa7f",
-      "source": {
-       "kind": "stage",
-       "stage": "actor_detail",
-       "sourcePath": "raw.stages.actor_detail.rules[0]"
-      },
-      "phases": [
-       "result"
-      ],
-      "rule": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       },
-       "when": {
-        "attribute": {
-         "actor.outfit.nude": true
-        }
-       }
-      },
-      "attributeEffects": [],
-      "effects": {
-       "remove": {
-        "continuity": {
-         "modifier": [
-          "state.clothing.condition",
-          "state.clothing.arrangement"
-         ]
-        },
-        "modifier": [
-         "state.clothing.condition",
-         "state.clothing.arrangement"
-        ]
-       }
-      },
-      "condition": {
-       "attribute": {
-        "actor.outfit.nude": true
-       }
-      }
-     },
-     "owner": {
-      "kind": "actor",
-      "actorId": "actor_2",
-      "placementIndex": 1
-     },
-     "chanceOwner": {
-      "kind": "actor",
-      "actorId": "actor_2",
-      "placementIndex": 1
-     },
-     "sourceOptions": []
     }
    ],
    "ruleContext": {
@@ -2416,6 +2718,7 @@
     "actor:actor_2:1:action.general": []
    },
    "allowedModifierDefinitionIds": [
+    "action.clothing",
     "camera.view",
     "effect.motion",
     "environment.condition",
@@ -2442,6 +2745,8 @@
     "state.body.surface",
     "state.clothing.arrangement",
     "state.clothing.condition",
+    "state.clothing.coverage.lower",
+    "state.clothing.coverage.upper",
     "state.hair.condition"
    ],
    "placements": [
@@ -2491,6 +2796,210 @@
     "instruction": "Eye-level camera at the gate facing both actors.",
     "sizeId": 2,
     "sizeSource": "analyzer"
+   },
+   "pendingCommonRules": {
+    "slotNumber": 0,
+    "status": "recovered",
+    "presentationMode": "single-frame",
+    "actors": [
+     {
+      "actorId": "actor_1",
+      "candidateKey": "actor.g00nx3.1d3zc2v",
+      "formId": "form_default",
+      "sex": "female",
+      "continuityIdentity": {
+       "kind": "lorebook_prompt_key",
+       "value": "lore:alice"
+      },
+      "outfit": {
+       "selectedId": "outfit_1"
+      }
+     },
+     {
+      "actorId": "actor_2",
+      "candidateKey": "actor.1fmv888.fk4pvw",
+      "formId": "form_default",
+      "sex": "male",
+      "continuityIdentity": {
+       "kind": "persona_reference",
+       "value": "persona::p1"
+      },
+      "outfit": {
+       "selectedId": "outfit_1"
+      }
+     }
+    ],
+    "interactions": [
+     {
+      "interactionRef": "interaction:0",
+      "id": "arm_hug",
+      "mode": "directed",
+      "sourceActorId": "actor_1",
+      "targetActorId": "actor_2",
+      "bindingStatus": "complete",
+      "unresolvedActorRefs": [],
+      "modifiers": []
+     },
+     {
+      "interactionRef": "interaction:1",
+      "id": "sleeve_grab",
+      "mode": "directed",
+      "sourceActorId": "actor_1",
+      "targetActorId": "actor_2",
+      "bindingStatus": "complete",
+      "unresolvedActorRefs": [],
+      "modifiers": []
+     }
+    ],
+    "location": {
+     "modifiers": [
+      {
+       "id": "scene.rating",
+       "options": [
+        "sfw"
+       ]
+      },
+      {
+       "id": "environment.setting",
+       "options": [
+        "outdoors"
+       ]
+      },
+      {
+       "id": "environment.time",
+       "options": [
+        "morning"
+       ]
+      }
+     ],
+     "freeTags": [
+      "school_gate",
+      "cherry_blossoms"
+     ],
+     "instruction": "Brick school gate with morning sunlight.",
+     "comicPageInstruction": "",
+     "comicPageModifiers": [],
+     "comicPanels": [],
+     "comicCrossPanelActors": []
+    },
+    "analyzerSizeId": 2,
+    "framePlacement": [
+     {
+      "actorId": "actor_1",
+      "placementIndex": 0,
+      "center": {
+       "x": 0.35,
+       "y": 0.5
+      },
+      "source": "analyzer",
+      "instruction": ""
+     },
+     {
+      "actorId": "actor_2",
+      "placementIndex": 1,
+      "center": {
+       "x": 0.68,
+       "y": 0.52
+      },
+      "source": "analyzer",
+      "instruction": ""
+     }
+    ],
+    "actorDetails": [
+     {
+      "actorId": "actor_1",
+      "placementIndex": 0,
+      "actions": [],
+      "modifiers": [
+       {
+        "id": "gaze.direction",
+        "options": [
+         "looking_at_another"
+        ]
+       },
+       {
+        "id": "expression.general",
+        "options": [
+         "light_smile"
+        ]
+       },
+       {
+        "id": "expression.mouth.openness",
+        "options": [
+         "open_mouth"
+        ]
+       },
+       {
+        "id": "pose.body",
+        "options": [
+         "standing"
+        ]
+       },
+       {
+        "id": "framing.crop",
+        "options": [
+         "cowboy_shot"
+        ]
+       }
+      ],
+      "poseInstruction": "leaning forward slightly",
+      "objects": [],
+      "dialogueInstruction": ""
+     },
+     {
+      "actorId": "actor_2",
+      "placementIndex": 1,
+      "actions": [],
+      "modifiers": [
+       {
+        "id": "expression.general",
+        "options": [
+         "surprised"
+        ]
+       },
+       {
+        "id": "pose.body",
+        "options": [
+         "standing"
+        ]
+       },
+       {
+        "id": "framing.crop",
+        "options": [
+         "cowboy_shot"
+        ]
+       }
+      ],
+      "poseInstruction": "",
+      "objects": [],
+      "dialogueInstruction": ""
+     }
+    ],
+    "camera": {
+     "modifiers": [
+      {
+       "id": "camera.view",
+       "options": [
+        "from_side"
+       ]
+      }
+     ],
+     "instruction": "Eye-level camera at the gate facing both actors."
+    },
+    "diagnostics": [
+     {
+      "code": "tag-canonicalized",
+      "impact": "recovered",
+      "path": "$.illustrations[0].frame_placement.freeTags[0]",
+      "message": "Canonicalized a free tag to 'school_gate'."
+     },
+     {
+      "code": "tag-canonicalized",
+      "impact": "recovered",
+      "path": "$.illustrations[0].frame_placement.freeTags[1]",
+      "message": "Canonicalized a free tag to 'cherry_blossoms'."
+     }
+    ]
    }
   },
   "error": null

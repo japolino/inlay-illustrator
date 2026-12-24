@@ -80,10 +80,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, 1girl, smile, @some artist, score_9\n\nShe waves.",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lowres",
-     "positivePrompt": "masterpiece, best quality, score_7, safe, 1girl, smile, @some artist, score_9\n\nShe waves.\n\nsilver hair, \\(ribbon\\), hug\n\nblack hoodie, kiss",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lowres\n\nbad hands",
+     "globalPositivePrompt": "1girl, smile, @some artist, score_9, best quality\n\nShe waves.",
+     "globalNegativePrompt": "lowres, worst quality",
+     "positivePrompt": "1girl, smile, @some artist, score_9, best quality\n\nShe waves.\n\nsilver hair, \\(ribbon\\), hug\n\nblack hoodie, kiss",
+     "negativePrompt": "lowres, worst quality\n\nbad hands",
      "characterPrompts": [
       {
        "actorSlot": "primary",
@@ -183,10 +183,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, 1girl, smile, @some artist, score_9\n\nShe waves.",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lowres",
-     "positivePrompt": "outfit restyle, masterpiece, best quality, score_7, safe, 1girl, smile, @some artist, score_9\n\nShe waves.\n\nsilver hair, \\(ribbon\\), hug\n\nblack hoodie, kiss",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lowres\n\nbad hands",
+     "globalPositivePrompt": "1girl, smile, @some artist, score_9, best quality\n\nShe waves.",
+     "globalNegativePrompt": "lowres, worst quality",
+     "positivePrompt": "outfit restyle, 1girl, smile, @some artist, score_9, best quality\n\nShe waves.\n\nsilver hair, \\(ribbon\\), hug\n\nblack hoodie, kiss",
+     "negativePrompt": "lowres, worst quality\n\nbad hands",
      "characterPrompts": [
       {
        "actorSlot": "primary",
@@ -234,10 +234,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, 1girl, smile, @some artist, score_9\n\nShe waves.",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lowres",
-     "positivePrompt": "masterpiece, best quality, score_7, safe, 1girl, smile, @some artist, score_9\n\nShe waves.\n\nsilver hair, \\(ribbon\\), hug\n\nblack hoodie, kiss",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lowres\n\nbad hands",
+     "globalPositivePrompt": "1girl, smile, @some artist, score_9, best quality\n\nShe waves.",
+     "globalNegativePrompt": "lowres, worst quality",
+     "positivePrompt": "1girl, smile, @some artist, score_9, best quality\n\nShe waves.\n\nsilver hair, \\(ribbon\\), hug\n\nblack hoodie, kiss",
+     "negativePrompt": "lowres, worst quality\n\nbad hands",
      "characterPrompts": [
       {
        "actorSlot": "primary",
@@ -424,29 +424,29 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-     "positivePrompt": "masterpiece, best quality, score_7, safe, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "globalPositivePrompt": "kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
+     "globalNegativePrompt": "",
+     "positivePrompt": "kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
+     "negativePrompt": "",
      "characterPrompts": [],
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "positivePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 84
-      },
-      {
-       "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
-       "field": "positivePrompt",
-       "message": "A non-positive NovelAI prompt block was removed: 0.",
        "offset": 42
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "positivePrompt",
+       "message": "A non-positive NovelAI prompt block was removed: 0.",
+       "offset": 0
+      },
+      {
+       "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
+       "field": "positivePrompt",
        "message": "A non-positive NovelAI prompt block was removed: -1.",
-       "offset": 56
+       "offset": 14
       }
      ]
     }
@@ -521,29 +521,29 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-     "positivePrompt": "outfit restyle, masterpiece, best quality, score_7, safe, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "globalPositivePrompt": "kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
+     "globalNegativePrompt": "",
+     "positivePrompt": "outfit restyle, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
+     "negativePrompt": "",
      "characterPrompts": [],
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "positivePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 84
-      },
-      {
-       "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
-       "field": "positivePrompt",
-       "message": "A non-positive NovelAI prompt block was removed: 0.",
        "offset": 42
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "positivePrompt",
+       "message": "A non-positive NovelAI prompt block was removed: 0.",
+       "offset": 0
+      },
+      {
+       "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
+       "field": "positivePrompt",
        "message": "A non-positive NovelAI prompt block was removed: -1.",
-       "offset": 56
+       "offset": 14
       }
      ]
     }
@@ -569,29 +569,29 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-     "positivePrompt": "masterpiece, best quality, score_7, safe, kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "globalPositivePrompt": "kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
+     "globalNegativePrompt": "",
+     "positivePrompt": "kept tag, stray, {brace}, http://x.y/a_b, C:/path_x/y",
+     "negativePrompt": "",
      "characterPrompts": [],
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "positivePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 84
-      },
-      {
-       "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
-       "field": "positivePrompt",
-       "message": "A non-positive NovelAI prompt block was removed: 0.",
        "offset": 42
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "positivePrompt",
+       "message": "A non-positive NovelAI prompt block was removed: 0.",
+       "offset": 0
+      },
+      {
+       "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
+       "field": "positivePrompt",
        "message": "A non-positive NovelAI prompt block was removed: -1.",
-       "offset": 56
+       "offset": 14
       }
      ]
     }
@@ -755,10 +755,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, a\n\nb\n\n1girl\n\nLine",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny",
-     "positivePrompt": "masterpiece, best quality, score_7, safe, a\n\nb\n\n1girl\n\nLine\n\nunclosed",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny",
+     "globalPositivePrompt": "a\n\nb\n\n1girl\n\nLine",
+     "globalNegativePrompt": "x\n\ny",
+     "positivePrompt": "a\n\nb\n\n1girl\n\nLine\n\nunclosed",
+     "negativePrompt": "x\n\ny",
      "characterPrompts": [
       {
        "actorId": "actor_1",
@@ -868,10 +868,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, a\n\nb\n\n1girl\n\nLine",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny",
-     "positivePrompt": "outfit restyle, masterpiece, best quality, score_7, safe, a\n\nb\n\n1girl\n\nLine\n\nunclosed",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny",
+     "globalPositivePrompt": "a\n\nb\n\n1girl\n\nLine",
+     "globalNegativePrompt": "x\n\ny",
+     "positivePrompt": "outfit restyle, a\n\nb\n\n1girl\n\nLine\n\nunclosed",
+     "negativePrompt": "x\n\ny",
      "characterPrompts": [
       {
        "actorId": "actor_1",
@@ -924,10 +924,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe, a\n\nb\n\n1girl\n\nLine",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny",
-     "positivePrompt": "masterpiece, best quality, score_7, safe, a\n\nb\n\n1girl\n\nLine\n\nunclosed",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny",
+     "globalPositivePrompt": "a\n\nb\n\n1girl\n\nLine",
+     "globalNegativePrompt": "x\n\ny",
+     "positivePrompt": "a\n\nb\n\n1girl\n\nLine\n\nunclosed",
+     "negativePrompt": "x\n\ny",
      "characterPrompts": [
       {
        "actorId": "actor_1",
@@ -1126,10 +1126,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-     "positivePrompt": "masterpiece, best quality, score_7, safe",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "globalPositivePrompt": "",
+     "globalNegativePrompt": "",
+     "positivePrompt": "",
+     "negativePrompt": "",
      "characterPrompts": [
       {
        "prompt": "",
@@ -1205,10 +1205,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-     "positivePrompt": "outfit restyle, masterpiece, best quality, score_7, safe",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "globalPositivePrompt": "",
+     "globalNegativePrompt": "",
+     "positivePrompt": "outfit restyle,",
+     "negativePrompt": "",
      "characterPrompts": [
       {
        "prompt": "",
@@ -1244,10 +1244,10 @@
      "sourceFormat": "novelai-canonical-v1",
      "requestFormat": "anima",
      "formatterRevision": 1,
-     "globalPositivePrompt": "masterpiece, best quality, score_7, safe",
-     "globalNegativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-     "positivePrompt": "masterpiece, best quality, score_7, safe",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "globalPositivePrompt": "",
+     "globalNegativePrompt": "",
+     "positivePrompt": "",
+     "negativePrompt": "",
      "characterPrompts": [
       {
        "prompt": "",
@@ -1726,8 +1726,8 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, @foo bar, snake case, \\(paren\\), x, z",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, @foo bar, snake case, score_7, \\(paren\\), x, z",
+     "positivePrompt": "@foo bar, snake case, score_7, \\(paren\\), x, z",
+     "negativePrompt": "@foo bar, snake case, score_7, \\(paren\\), x, z",
      "diagnostics": []
     }
    }
@@ -1770,8 +1770,8 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, a, a b, @a b",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, a, a b, @a b",
+     "positivePrompt": "a, a b, @a b",
+     "negativePrompt": "a, a b, @a b",
      "diagnostics": []
     }
    }
@@ -1814,20 +1814,20 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, lonely",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, lonely",
+     "positivePrompt": "lonely",
+     "negativePrompt": "lonely",
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "positivePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 42
+       "offset": 0
       },
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "negativePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 114
+       "offset": 0
       }
      ]
     }
@@ -1897,20 +1897,20 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, unclosed",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, unclosed",
+     "positivePrompt": "unclosed",
+     "negativePrompt": "unclosed",
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_UNCLOSED_EMPHASIS",
        "field": "positivePrompt",
        "message": "An unclosed NovelAI numeric-emphasis block was recovered as plain tags.",
-       "offset": 42
+       "offset": 0
       },
       {
        "code": "ANIMA_PROMPT_UNCLOSED_EMPHASIS",
        "field": "negativePrompt",
        "message": "An unclosed NovelAI numeric-emphasis block was recovered as plain tags.",
-       "offset": 114
+       "offset": 0
       }
      ]
     }
@@ -1980,20 +1980,20 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "positivePrompt": "",
+     "negativePrompt": "",
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_EMPTY_EMPHASIS",
        "field": "positivePrompt",
        "message": "An empty NovelAI numeric-emphasis block was removed.",
-       "offset": 42
+       "offset": 0
       },
       {
        "code": "ANIMA_PROMPT_EMPTY_EMPHASIS",
        "field": "negativePrompt",
        "message": "An empty NovelAI numeric-emphasis block was removed.",
-       "offset": 114
+       "offset": 0
       }
      ]
     }
@@ -2063,56 +2063,56 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, abcdef",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, abcdef",
+     "positivePrompt": "abcdef",
+     "negativePrompt": "abcdef",
      "diagnostics": [
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "positivePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 69
+       "offset": 27
       },
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "positivePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 74
+       "offset": 32
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "positivePrompt",
        "message": "A non-positive NovelAI prompt block was removed: 0.",
-       "offset": 42
+       "offset": 0
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "positivePrompt",
        "message": "A non-positive NovelAI prompt block was removed: -0.5.",
-       "offset": 53
+       "offset": 11
       },
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "negativePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 141
+       "offset": 27
       },
       {
        "code": "ANIMA_PROMPT_STRAY_DELIMITER",
        "field": "negativePrompt",
        "message": "A NovelAI emphasis delimiter without a numeric opener was removed.",
-       "offset": 146
+       "offset": 32
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "negativePrompt",
        "message": "A non-positive NovelAI prompt block was removed: 0.",
-       "offset": 114
+       "offset": 0
       },
       {
        "code": "ANIMA_PROMPT_NON_POSITIVE_WEIGHT_DROPPED",
        "field": "negativePrompt",
        "message": "A non-positive NovelAI prompt block was removed: -0.5.",
-       "offset": 125
+       "offset": 11
       }
      ]
     }
@@ -2254,8 +2254,8 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, x\n\ny\n\n\nz",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, x\n\ny\n\n\nz",
+     "positivePrompt": "x\n\ny\n\n\nz",
+     "negativePrompt": "x\n\ny\n\n\nz",
      "diagnostics": []
     }
    }
@@ -2298,8 +2298,8 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+     "positivePrompt": "",
+     "negativePrompt": "",
      "diagnostics": []
     }
    }
@@ -2342,8 +2342,8 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, http://example.com/a_b, /usr/local_x",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, http://example.com/a_b, /usr/local_x",
+     "positivePrompt": "http://example.com/a_b, /usr/local_x",
+     "negativePrompt": "http://example.com/a_b, /usr/local_x",
      "diagnostics": []
     }
    }
@@ -2386,8 +2386,8 @@
    },
    "expected": {
     "ok": {
-     "positivePrompt": "masterpiece, best quality, score_7, safe, \\(already\\), {curly}, [square]",
-     "negativePrompt": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, \\(already\\), {curly}, [square]",
+     "positivePrompt": "\\(already\\), {curly}, [square]",
+     "negativePrompt": "\\(already\\), {curly}, [square]",
      "diagnostics": []
     }
    }

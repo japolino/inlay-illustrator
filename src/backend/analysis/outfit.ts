@@ -6,6 +6,7 @@
  */
 import {
   addOutfit,
+  supportsV5References,
   compileMainPrompt,
   createEmptyCharacterDocument,
   createGeneratedAssetName,
@@ -92,21 +93,12 @@ export function buildOutfitPrompt(config: Any, ctx: OutfitTargetContext, draft: 
   const parts = { head: draft.head, top: draft.top, bottom: draft.bottom, legs: draft.legs, feet: draft.feet, humanlike: ctx.humanlike };
   const gender = ctx.gender === "male" ? "1boy" : ctx.gender === "female" ? "1girl" : "";
   const pose = ctx.humanlike === false ? AM.rC.freeform : AM.rC.humanlike;
-  let positivePrompt: string;
-  let negativePrompt: string;
-  let mainPrompt: string;
-  if (ctx.persona) {
-    mainPrompt = draft.nsfw ? AM.OT(["nsfw", ctx.mainPrompt]) : ctx.mainPrompt;
-    positivePrompt = AM.OT([artist.prompt, gender, ...pose, anima ? "" : charx.fixedPositivePrompt, mainPrompt, AM.Qkt(config, parts)]);
-    if (!positivePrompt) fail("bad-request", "No prompt available for persona outfit generation.", { messageKo: "페르소나 의상 생성에 사용할 프롬프트가 없습니다." });
-    negativePrompt = AM.OT([anima ? "" : charx.negativePrompt, anima ? "" : artist.negativePrompt, ctx.formNegativePrompt]);
-  } else {
-    mainPrompt = AM.Wit(ctx.mainPrompt, draft.nsfw === true);
-    positivePrompt = AM.sU([artist.prompt, gender, ...pose, anima ? "" : charx.fixedPositivePrompt, mainPrompt, AM.Jkt(config, parts)]);
-    if (!positivePrompt) fail("bad-request", "No prompt available for outfit generation.", { messageKo: "의상 생성에 사용할 프롬프트가 없습니다." });
-    negativePrompt = anima ? "" : AM.sU([charx.negativePrompt, artist.negativePrompt]);
-  }
-  const referenceAllowed = AM.Du(provider, config.novelai.characterReferenceEnabled, config.runtime.comfyuiCharacterReferenceEnabled) === true;
+  // Asset Maid 0.9.93.2 _mt_932 shares the same outfit composer for people and personas.
+  const mainPrompt = draft.nsfw ? AM.W1(["nsfw", ctx.mainPrompt]) : ctx.mainPrompt;
+  const positivePrompt = AM.W1([artist.prompt, gender, ...pose, anima ? "" : charx.fixedPositivePrompt, mainPrompt, AM.Jkt(config, parts)]);
+  if (!positivePrompt) fail("bad-request", "No prompt available for outfit generation.", { messageKo: ctx.persona ? "페르소나 의상 생성에 사용할 프롬프트가 없습니다." : "의상 생성에 사용할 프롬프트가 없습니다." });
+  const negativePrompt = AM.W1([anima ? "" : charx.negativePrompt, artist.negativePrompt, ctx.persona ? ctx.formNegativePrompt : ""]);
+  const referenceAllowed = AM.ah(provider, config.novelai.characterReferenceEnabled, config.runtime.comfyuiCharacterReferenceEnabled, false) === true;
   return {
     positivePrompt,
     negativePrompt,
@@ -224,7 +216,12 @@ async function prepareConfig(services: BackendServices, characterId: string): Pr
   const parts = characterId ? await loadAmConfigParts(services, characterId) : { global: await services.storage.loadConfig(), document: createEmptyCharacterDocument(""), metadata: {} };
   const config = buildAmConfig(parts);
   config.runtime = { ...config.runtime, generationProvider: imageTarget.generationProvider };
-  config.novelai = { ...config.novelai, naiModel: imageTarget.model };
+  config.novelai = {
+    ...config.novelai, naiModel: imageTarget.model,
+    characterReferenceEnabled: imageTarget.isNovelAIV5
+      ? supportsV5References(imageTarget.model) && config.novelai.v5ReferenceEnabled === true
+      : parts.global.novelai.characterReferenceEnabled,
+  };
   if (!AM.dm(imageTarget.generationProvider)) fail("unsupported", "The selected provider does not support outfit image generation.");
   return { config, imageTarget };
 }
@@ -241,6 +238,7 @@ async function requestFromContext(
   referenceSettings: ReferenceSettings = {},
 ): Promise<{ request: ImageGenerateRequest; plan: OutfitPromptPlan }> {
   const { config, imageTarget } = prepared;
+  const v5 = supportsV5References(imageTarget.model);
   const plan = buildOutfitPrompt(config, context, draft);
   const prompt = providerPromptFor(config, plan);
   const useReference = !!(plan.referenceAllowed && draft.useCharacterReference && context.reference);
@@ -293,8 +291,10 @@ async function requestFromContext(
             characterReferences: [
               {
                 ...(await referenceBytes(services, context.reference)),
-                type: (referenceSettings.type ?? config.novelai.characterReferenceType ?? "character") as "character",
-                strength: clamp01(referenceSettings.strength ?? config.novelai.characterReferenceStrength, 0.6),
+                type: (referenceSettings.type ?? (v5 ? config.novelai.v5ReferenceType : undefined) ?? config.novelai.characterReferenceType ?? "character") as "character",
+                strength: v5 ? referenceSettings.strength ?? config.novelai.v5ReferenceStrength ?? config.novelai.characterReferenceStrength
+                  : clamp01(referenceSettings.strength ?? config.novelai.characterReferenceStrength, 0.6),
+                ...(v5 ? { preferSameOutfit: config.novelai.characterReferencePreferSameOutfit === true } : {}),
                 fidelity: clamp01(referenceSettings.fidelity ?? config.novelai.characterReferenceFidelity, 1),
               },
             ],

@@ -5,20 +5,20 @@ import type { GenerateMessageRequest, GenerationRecord } from "./generate.js";
 import { readSidecar } from "./records.js";
 
 const criteria: Record<BeatType, string> = {
-  everyday: "Routine, conversation, stillness or observation.",
+  everyday: "Quiet routine, conversation or observation. Includes precise handwork, painting, repairs, cooking, eating and gentle contact with tools or objects.",
   intimacy: "Personal connection, vulnerability, tenderness or a small meaningful exchange.",
   tension: "Anticipation, danger, uncertainty or a decision before movement.",
-  confrontation: "Two opposed subjects face each other across a gap before contact.",
-  action: "Movement, pursuit, a physical task or a rapid change of position before contact.",
-  impact: "The instant of physical contact, pressure or collision with a visible result.",
+  confrontation: "Opposing sides face each other across a gap before contact.",
+  action: "Fast movement, pursuit, an attack in flight, or a rapid change of position before contact.",
+  impact: "A forceful hit or collision at the instant of contact, with visible recoil, damage, splash or sparks. Gentle contact during a task belongs to everyday.",
   reaction: "A response expressed through a change in gaze, expression or gesture.",
   aftermath: "The event is over. Its consequence remains in the scene.",
   spectacle: "A reveal driven by scale, awe, transformation, landscape or extraordinary light.",
 };
 
 const directions: Record<BeatType, string> = {
-  confrontation: "Establish opposite sides and eyelines in a side view. Keep a clean gap between the two opponents. Use a landmark to measure that gap. No third figure or premature contact.",
-  impact: "Freeze contact. Put the two touching surfaces and one exact overlap in clear profile. Show pressure at that point with one local consequence such as a crease or splash. Crop out competing action.",
+  confrontation: "Establish opposite sides and eyelines. Keep the specified camera and participants. Use a landmark or reflection to measure the open space between them. Leave weapons poised and preserve the gap.",
+  impact: "Freeze the hit. Keep the specified camera and show the two touching surfaces overlapping at the point of force. Let a local change such as compression, a splash or recoil show the direction of the hit. Crop out competing action.",
   reaction: "Cut close on a single face, hand or posture. Use a precise eyeline and a change of light across the face when visible. Preserve gaze direction. Show the cause only through a reflection, moving shadow or fragment at the edge.",
   aftermath: "Return to the established landmark after the event. Show a single changed detail or settling motion. Leave the vacated space clear. Do not replay the action.",
   everyday: "Catch an unposed instant mid-task. Use a lived-in foreground edge, one specific hand or gaze detail, and light from a real source. Let the space around the subject tell the story.",

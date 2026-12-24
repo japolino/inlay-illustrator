@@ -68,7 +68,7 @@ export interface FakeEngine extends EnginePort {
 
 /**
  * Scripted engine: emits the AM phases, then calls `persistGeneratedImage` for the first N candidate slots (minus
- * `skipSlotNumbers`) with a synthetic GeneratedImage whose provider metadata carries a fake image id.
+ * `resume.handledSlots`) with a synthetic GeneratedImage whose provider metadata carries a fake image id.
  */
 export function createFakeEngine(): FakeEngine {
   let image = 0;
@@ -80,7 +80,7 @@ export function createFakeEngine(): FakeEngine {
       engine.runs.push({ input: i, context });
       const analyzer = i.analyzerInput as Rec;
       const ctx = analyzer.context as Rec;
-      const slots = (ctx.candidateSlots as Array<{ slot_id: string; slot_number: number }>).filter((s) => !((i.skipSlotNumbers as number[]) ?? []).includes(s.slot_number));
+      const slots = (ctx.candidateSlots as Array<{ slot_id: string; slot_number: number }>).filter((s) => !(((i.resume as Rec | undefined)?.handledSlots as number[]) ?? []).includes(s.slot_number));
       const count = engine.imageCount ?? Number(ctx.targetImageCount);
       const onEvent = i.onEvent as (e: Rec) => void;
       onEvent({ phase: "analyzing-preset", session: {} });

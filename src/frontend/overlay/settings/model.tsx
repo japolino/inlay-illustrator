@@ -194,7 +194,7 @@ export function ModelSettingsPage() {
             </Field>
             <p class="text-xs text-muted-foreground">
               Ask the analyzer to write each frame around one moment, keeping only visible details.
-              Uses one extra call per group of up to five ComfyUI shots. Original prompts remain available if the call fails.
+              One call handles up to five shots, or two when drawing layouts. If it fails, Inlay keeps the original prompts.
             </p>
             {BEAT_TYPES.map((beat) => {
               const label = beat[0]!.toUpperCase() + beat.slice(1);
@@ -208,6 +208,28 @@ export function ModelSettingsPage() {
               );
             })}
             <p class="text-xs text-muted-foreground sm:col-span-2">Each beat gets its own Atelier instructions and system rules. Missing styles use the built-in direction. Comic layouts stay manual.</p>
+            {config.jevConnection.cinematicAnima !== false && (
+              <details class="sm:col-span-2">
+                <summary class="cursor-pointer text-xs font-bold">Scene layout strength by beat</summary>
+                <p class="my-3 text-xs text-muted-foreground">
+                  Choose a Scene Layout workflow in Image model to use these settings. Auto gives reactions a lighter touch and impacts firmer placement. Fixed camera rules take priority.
+                </p>
+                <div class="grid gap-3 sm:grid-cols-3">
+                  {BEAT_TYPES.map(beat => {
+                    const label = beat[0]!.toUpperCase() + beat.slice(1);
+                    return <Field key={beat} label={label}>
+                      <Select aria-label={label + " layout strength"} value={config.jevConnection.layoutByBeat?.[beat] ?? "auto"}
+                        options={[
+                          { value: "auto", label: "Auto" }, { value: "soft", label: "Soft · 0.7×" },
+                          { value: "balanced", label: "Balanced · 1×" }, { value: "firm", label: "Firm · 1.25×" },
+                          { value: "off", label: "Prompt only" },
+                        ]}
+                        onValueChange={(mode) => void form.apply({ jevConnection: { layoutByBeat: { [beat]: mode } } })} />
+                    </Field>;
+                  })}
+                </div>
+              </details>
+            )}
           </div>
         )}
         <div class="flex flex-wrap items-center gap-3">

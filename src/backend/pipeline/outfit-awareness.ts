@@ -309,7 +309,7 @@ function applyOutfitPartPolicy(payload: Rec): boolean {
   if (contract.analysis_policy === policy) {
     if (policy.outfits && typeof policy.outfits === "object") {
       const creationOff = (policy.outfits as Rec).creation_enabled === false || !("generated_outfit_proposals" in rec(contract.root));
-      Object.assign(policy.outfits as Rec, OUTFIT_PART_POLICY, creationOff ? NO_CREATION_PART_POLICY : {});
+      Object.assign(policy.outfits as Rec, { creation_enabled: !creationOff }, OUTFIT_PART_POLICY, creationOff ? NO_CREATION_PART_POLICY : {});
     }
     if (policy.freeform && typeof policy.freeform === "object") Object.assign(policy.freeform as Rec, FREEFORM_CLOTHING_POLICY);
     // AM 0.9.91 compact contract (Gemini 4 Argon on Vertex, `bwe_91`): `freeform` is one string, so the clothing rules are appended.

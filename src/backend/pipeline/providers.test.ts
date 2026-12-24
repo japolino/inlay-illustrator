@@ -108,7 +108,7 @@ describe("adapters over ImageService", () => {
     expect(built.parameters.resolution).toBe("1216x832");
   });
 
-  test("run context is routed through providerRef.queueScopeKey; references only for V4.5 models", async () => {
+  test("run context is routed through providerRef.queueScopeKey; V4.5 settings do not opt in to V5 references", async () => {
     const fx = createFakeServices();
     const registry = new ProviderRunRegistry();
     const adapters = createImageProviderAdapters(fx.services, registry);
@@ -171,7 +171,13 @@ describe("adapters over ImageService", () => {
     };
     await run("nai-diffusion-4-5-full", { characterReferenceEnabled: false });
     await run("nai-diffusion-5-full", { characterReferenceEnabled: true });
+    await run("nai-diffusion-5-unknown", { v5ReferenceEnabled: true });
     expect(seen).toEqual([]);
+    await run("nai-diffusion-5-full", { v5ReferenceEnabled: true, characterReferenceEnabled: true }, {
+      references: [{ asset: { key: "img-ref" }, type: "outfit", strength: 2.5 }],
+    });
+    expect(seen).toEqual([{ key: "img-ref" }]);
+    expect(fx.imageRequests.at(-1)?.novelai?.characterReferences?.[0]).toMatchObject({ type: "outfit", strength: 2.5 });
     await expect(run("nai-diffusion-4-5-full", {}, { imageToImage: { image: "" } })).rejects.toThrow(/img2img source image is empty/);
   });
 
@@ -195,4 +201,34 @@ describe("a picture that gets cut out", () => {
     const request = { prompt: "1girl, vignette", negativePrompt: "lowres" };
     expect(onGround(request, undefined)).toBe(request);
   });
+});
+
+test("a guided reroll keeps the sent asset handle and crop, without bytes or unrelated options", async () => {
+  const fx = createFakeServices();
+  const registry = new ProviderRunRegistry();
+  const adapter = createImageProviderAdapters(fx.services, registry)["comfy-ui"]!;
+  const id = registry.register({ ...ctx, model: "anima", comfyuiWorkflowId: "stage" });
+  const source = { data: "c25hcA==", mimeType: "image/png" };
+  fx.services.imageBytes.getAsset = async () => source;
+  const asset = { key: "handle", name: "reference", extension: "png", extra: source.data };
+  const cropReference = { assetKey: "storage:characters/ch1/reference-crops/c.png", bytes: source.data };
+  const characterReference = await createComfyReferencePreparer(fx.services).prepare({ asset, cropReference });
+  const generate = fx.services.images.generate.bind(fx.services.images);
+  for (const sent of [true, false]) {
+    fx.services.images.generate = async (req, options) => ({
+      ...await generate(req, options), sentParameters: sent ? { resolvedSourceImages: [{}] } : {},
+    });
+    const result = await adapter.generate({
+      provider: "comfy-ui", providerRef: { providerId: "comfy-ui", queueScopeKey: registry.queueScopeKey(id) },
+      prompt: "sword", negativePrompt: "", seed: "5", width: 1024, height: 576, characterReference, reuseSceneReference: true,
+    });
+    const ref = (result.providerMetadata as { sceneReference?: unknown }).sceneReference;
+    if (!sent) expect(ref).toBeUndefined();
+    else {
+      expect(ref).toMatchObject({ connectionId: "img-1", workflowId: "stage", role: "character",
+        asset: { key: "handle", cropReference: { assetKey: cropReference.assetKey } } });
+      expect(JSON.stringify(ref)).not.toContain(source.data);
+      expect(fx.imageRequests[0]!.comfy?.sourceImage).toEqual(source);
+    }
+  }
 });

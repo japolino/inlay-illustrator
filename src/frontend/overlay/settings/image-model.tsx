@@ -12,7 +12,9 @@ import {
   novelAIEffortAvailable,
   type NovelAIEffort,
   promptCodecForProvider,
-  type CharacterReferenceType,
+  type V5ReferenceType,
+  V5_REFERENCE_TYPES,
+  supportsV5References,
   type CustomImageSize,
   type GenerationProvider,
   type InlayConfig
@@ -143,7 +145,7 @@ export function ImageModelSettingsPage() {
         </Columns>
       </Card>
       {kind === "novelai" ? <NovelAIBox form={form} config={config} model={config.image.model || resolved?.model || ""} /> : null}
-      {kind === "comfy-ui" ? <ComfyBox form={form} config={config} /> : null}
+      {kind === "comfy-ui" ? <ComfyBox form={form} config={config} connection={resolved} /> : null}
       {resolved && !kind ? (
         <Card title={I.unsupportedBox} data-image-provider-settings-box="unsupported">
           <p class="text-xs leading-relaxed text-muted-foreground">{I.unsupportedNote}</p>
@@ -173,37 +175,45 @@ function EffortField({ form, config, model }: { form: ConfigForm; config: InlayC
 function NovelAIBox({ form, config, model }: { form: ConfigForm; config: InlayConfig; model: string }) {
   const nai = config.novelai;
   const v5 = isNovelAIV5Model(model);
-  const referenceDisabled = v5;
+  const referenceDisabled = v5 && !supportsV5References(model);
+  const referenceStrength = v5 ? nai.v5ReferenceStrength ?? nai.characterReferenceStrength : nai.characterReferenceStrength;
+  const referenceType = v5 ? nai.v5ReferenceType ?? nai.characterReferenceType : nai.characterReferenceType;
   const ids = { steps: useFieldId("ii-nai-steps"), scale: useFieldId("ii-nai-scale"), rescale: useFieldId("ii-nai-rescale") };
   const sampling = novelAISamplingOptions(model);
   const samplerOptions: SelectOption[] = sampling.samplers.map((s) => ({ value: s.value, label: s.label }));
   if (!samplerOptions.some((o) => o.value === nai.sampler)) samplerOptions.push({ value: nai.sampler, label: C.existingValue(nai.sampler), disabled: true });
   const scheduleOptions: SelectOption[] = sampling.noiseSchedules.map((s) => ({ value: s, label: s }));
   if (!scheduleOptions.some((o) => o.value === nai.noiseSchedule)) scheduleOptions.push({ value: nai.noiseSchedule, label: C.existingValue(nai.noiseSchedule), disabled: true });
-  const referenceTypes: SelectOption<CharacterReferenceType>[] = CHARACTER_REFERENCE_TYPES.map((t) => ({ value: t, label: t }));
+  const referenceTypes: SelectOption<V5ReferenceType>[] = (v5 ? V5_REFERENCE_TYPES : CHARACTER_REFERENCE_TYPES).map((t) => ({ value: t, label: t }));
   return (
     <Card title={I.novelaiBox} data-image-provider-settings-box="novelai">
       <Columns>
         <Column className={cn(referenceDisabled && "opacity-45")}>
           <div class="grid gap-3" aria-disabled={referenceDisabled || undefined} inert={referenceDisabled || undefined}>
             <div class="flex flex-wrap items-end gap-3">
-              <LabeledCheckbox label={I.referenceEnabled} checked={nai.characterReferenceEnabled && !v5} background="promptField"
-                className="h-9" onCheckedChange={(checked) => void form.apply({ novelai: { characterReferenceEnabled: checked } })} />
+              <LabeledCheckbox label={I.referenceEnabled} checked={v5 ? nai.v5ReferenceEnabled === true : nai.characterReferenceEnabled} background="promptField"
+                className="h-9" onCheckedChange={(checked) => void form.apply({ novelai: v5 ? { v5ReferenceEnabled: checked } : { characterReferenceEnabled: checked } })} />
               <Field label={I.referenceType} className="min-w-40 flex-1">
-                <Select aria-label={I.referenceType} value={nai.characterReferenceType} options={referenceTypes}
-                  onValueChange={(value) => void form.apply({ novelai: { characterReferenceType: value } })} />
+                <Select aria-label={I.referenceType} value={referenceType} options={referenceTypes}
+                  onValueChange={(value) => void form.apply({ novelai: v5 ? { v5ReferenceType: value } : { characterReferenceType: value === "outfit" ? "character" : value } })} />
               </Field>
             </div>
-            <Field label={`${I.referenceStrength} · ${nai.characterReferenceStrength.toFixed(2)}`}>
-              <CommitSlider label={I.referenceStrength} value={nai.characterReferenceStrength} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)}
-                onCommit={(value) => void form.apply({ novelai: { characterReferenceStrength: value } })} />
+            <Field label={`${I.referenceStrength} · ${referenceStrength.toFixed(2)}`}>
+              <CommitSlider label={I.referenceStrength} value={referenceStrength} min={0} max={v5 ? 5 : 1} step={0.05} format={(v) => v.toFixed(2)}
+                onCommit={(value) => void form.apply({ novelai: v5 ? { v5ReferenceStrength: value } : { characterReferenceStrength: value } })} />
             </Field>
-            <Field label={`${I.referenceFidelity} · ${nai.characterReferenceFidelity.toFixed(2)}`}>
+            {v5 ? <>
+              {(referenceType === "character" || referenceType === "character&style") && <LabeledCheckbox
+                label="Prefer same outfit" checked={nai.characterReferencePreferSameOutfit === true}
+                onCheckedChange={(checked) => void form.apply({ novelai: { characterReferencePreferSameOutfit: checked } })} />}
+              <LabeledCheckbox label="Allow multiple character references" checked={nai.multiCharacterReferenceEnabled === true}
+                onCheckedChange={(checked) => void form.apply({ novelai: { multiCharacterReferenceEnabled: checked } })} />
+            </> : <Field label={`${I.referenceFidelity} · ${nai.characterReferenceFidelity.toFixed(2)}`}>
               <CommitSlider label={I.referenceFidelity} value={nai.characterReferenceFidelity} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)}
                 onCommit={(value) => void form.apply({ novelai: { characterReferenceFidelity: value } })} />
-            </Field>
+            </Field>}
           </div>
-          {v5 ? <p class="text-2xs text-muted-foreground">{I.referenceV5Note}</p> : null}
+          {v5 ? <p class="text-2xs text-muted-foreground">{referenceDisabled ? "References are unavailable for this model." : I.referenceV5Note}</p> : null}
         </Column>
         <Column>
           <div class="grid grid-cols-2 gap-3">
@@ -243,16 +253,43 @@ function NovelAIBox({ form, config, model }: { form: ConfigForm; config: InlayCo
   );
 }
 
-function ComfyBox({ form, config }: { form: ConfigForm; config: InlayConfig }) {
+function ComfyBox({ form, config, connection }: { form: ConfigForm; config: InlayConfig; connection?: ImageConnectionSummary }) {
   const ids = { workflow: useFieldId("ii-comfy-workflow"), timeout: useFieldId("ii-comfy-timeout") };
+  const workflows = connection?.workflows ?? [];
+  const id = config.image.comfyuiWorkflowId;
+  const selected = workflows.find(w => id ? w.id === id : w.active);
+  const active = workflows.find(w => w.active);
+  const directing = config.jevConnection.autoDirection && config.jevConnection.cinematicAnima !== false;
   return (
     <Card title={I.comfyBox} data-image-provider-settings-box="comfy-ui">
       <Columns>
         <Column>
-          <Field label={I.workflowId} htmlFor={ids.workflow} hint={I.workflowIdHint}>
-            <TextField id={ids.workflow} className="bg-surface-prompt-field" value={config.image.comfyuiWorkflowId} aria-label={I.workflowIdAria} autoComplete="off"
-              onInput={(event) => form.draft({ image: { comfyuiWorkflowId: (event.currentTarget as HTMLInputElement).value } })} />
-          </Field>
+          {workflows.length ? (
+            <Field label="Saved workflow" htmlFor={ids.workflow} hint="Applies to Inlay only. The connection default stays unchanged.">
+              <Select id={ids.workflow} aria-label="Saved workflow" value={id}
+                options={[
+                  { value: "", label: active ? "Follow connection · " + active.name : "Follow connection" },
+                  ...workflows.map(w => ({ value: w.id, label: w.name })),
+                  ...(id && !selected ? [{ value: id, label: "Missing workflow · " + id }] : []),
+                ]}
+                onValueChange={(comfyuiWorkflowId) => void form.apply({ image: { comfyuiWorkflowId } })} />
+            </Field>
+          ) : (
+            <Field label={I.workflowId} htmlFor={ids.workflow} hint={I.workflowIdHint}>
+              <TextField id={ids.workflow} className="bg-surface-prompt-field" value={id} aria-label={I.workflowIdAria} autoComplete="off"
+                onInput={(event) => form.draft({ image: { comfyuiWorkflowId: (event.currentTarget as HTMLInputElement).value } })} />
+            </Field>
+          )}
+          {selected?.sceneLayout ? (
+            <div class="grid gap-1 text-xs" data-ii-layout-workflow="">
+              <strong>Scene layout · {directing ? "Ready" : "Paused"}</strong>
+              <p class="text-muted-foreground">{directing
+                ? "Auto draws silhouettes and contact points for each shot. Open a generated image to compare its layout."
+                : "Turn on automatic scene direction and cinematic prompts to draw layouts for Anima."}</p>
+              {!directing && <button type="button" class="justify-self-start font-bold text-primary underline"
+                onClick={() => void form.apply({ jevConnection: { autoDirection: true, cinematicAnima: true } })}>Enable automatic direction and cinematic prompts</button>}
+            </div>
+          ) : id && workflows.length && !selected ? <p role="alert" class="text-xs text-destructive">Choose a workflow saved on this connection.</p> : null}
           <Field label={I.timeout} htmlFor={ids.timeout}>
             <div class="flex items-center gap-2">
               <NumberField id={ids.timeout} aria-label={I.timeoutAria} value={Math.round(config.runtime.comfyuiCompletionTimeoutMs / 1000)} min={1} max={3600} step={1}

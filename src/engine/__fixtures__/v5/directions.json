@@ -662,7 +662,7 @@
     "system-pov": {
      "name": "POV",
      "outputMode": "illustration",
-     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
      "system": {
       "options": [],
       "values": {},
@@ -1354,7 +1354,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -1537,7 +1537,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -1720,7 +1720,7 @@
        {
         "id": "scene-default",
         "name": "삽화",
-        "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+        "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
         "customInstruction": {
          "enabled": true,
          "text": ""
@@ -1730,7 +1730,7 @@
        {
         "id": "scene-pov",
         "name": "pov 연출",
-        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
         "scenePresetId": "pov",
         "customInstruction": {
          "enabled": true,
@@ -1762,7 +1762,7 @@
        }
       ],
       "controlOverrides": {},
-      "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+      "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
      },
      "imageRatio": {
       "mode": "preset",
@@ -1783,11 +1783,11 @@
      },
      "freeGenerationInstructions": {
       "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-      "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+      "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
      },
      "freeGenerationDesignInstructions": {
       "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-      "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+      "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
      },
      "systemExecution": {
       "directionId": "default",
@@ -1811,7 +1811,7 @@
         {
          "id": "scene-default",
          "name": "삽화",
-         "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+         "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
          "customInstruction": {
           "enabled": true,
           "text": ""
@@ -1821,7 +1821,7 @@
         {
          "id": "scene-pov",
          "name": "pov 연출",
-         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
          "scenePresetId": "pov",
          "customInstruction": {
           "enabled": true,
@@ -1853,7 +1853,7 @@
         }
        ],
        "controlOverrides": {},
-       "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+       "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
       },
       "imageRatio": {
        "mode": "preset",
@@ -1874,11 +1874,11 @@
       },
       "freeGenerationInstructions": {
        "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-       "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+       "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
       },
       "freeGenerationDesignInstructions": {
        "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-       "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+       "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
       },
       "systemExecution": {
        "directionId": "default",
@@ -2442,7 +2442,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -2625,7 +2625,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -2808,7 +2808,7 @@
        {
         "id": "scene-default",
         "name": "삽화",
-        "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+        "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
         "customInstruction": {
          "enabled": true,
          "text": ""
@@ -2818,7 +2818,7 @@
        {
         "id": "scene-pov",
         "name": "pov 연출",
-        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
         "scenePresetId": "pov",
         "customInstruction": {
          "enabled": true,
@@ -2872,11 +2872,11 @@
      },
      "freeGenerationInstructions": {
       "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-      "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+      "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
      },
      "freeGenerationDesignInstructions": {
       "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-      "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+      "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
      },
      "systemExecution": {
       "directionId": "default-comic",
@@ -2900,7 +2900,7 @@
         {
          "id": "scene-default",
          "name": "삽화",
-         "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+         "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
          "customInstruction": {
           "enabled": true,
           "text": ""
@@ -2910,7 +2910,7 @@
         {
          "id": "scene-pov",
          "name": "pov 연출",
-         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
          "scenePresetId": "pov",
          "customInstruction": {
           "enabled": true,
@@ -2964,11 +2964,11 @@
       },
       "freeGenerationInstructions": {
        "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-       "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+       "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
       },
       "freeGenerationDesignInstructions": {
        "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-       "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+       "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
       },
       "systemExecution": {
        "directionId": "default-comic",
@@ -3559,7 +3559,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -3740,7 +3740,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -3921,21 +3921,21 @@
        {
         "id": "scene-default",
         "name": "삽화",
-        "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+        "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
         "customInstruction": {
          "enabled": true,
-         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
         },
         "controlOverrides": {}
        },
        {
         "id": "scene-pov",
         "name": "pov 연출",
-        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
         "scenePresetId": "pov",
         "customInstruction": {
          "enabled": true,
-         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
         },
         "controlOverrides": {}
        },
@@ -3946,7 +3946,7 @@
         "scenePresetId": "ensemble",
         "customInstruction": {
          "enabled": true,
-         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
         },
         "controlOverrides": {}
        },
@@ -3957,13 +3957,13 @@
         "scenePresetId": "comic",
         "customInstruction": {
          "enabled": true,
-         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+         "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
         },
         "controlOverrides": {}
        }
       ],
       "controlOverrides": {},
-      "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+      "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
      },
      "imageRatio": {
       "mode": "preset",
@@ -3982,11 +3982,11 @@
      },
      "freeGenerationInstructions": {
       "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-      "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+      "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
      },
      "freeGenerationDesignInstructions": {
       "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-      "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+      "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
      },
      "systemExecution": {
       "directionId": "system-pov",
@@ -4200,21 +4200,21 @@
         {
          "id": "scene-default",
          "name": "삽화",
-         "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+         "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
          "customInstruction": {
           "enabled": true,
-          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
          },
          "controlOverrides": {}
         },
         {
          "id": "scene-pov",
          "name": "pov 연출",
-         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
          "scenePresetId": "pov",
          "customInstruction": {
           "enabled": true,
-          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
          },
          "controlOverrides": {}
         },
@@ -4225,7 +4225,7 @@
          "scenePresetId": "ensemble",
          "customInstruction": {
           "enabled": true,
-          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
          },
          "controlOverrides": {}
         },
@@ -4236,13 +4236,13 @@
          "scenePresetId": "comic",
          "customInstruction": {
           "enabled": true,
-          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view."
+          "text": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view."
          },
          "controlOverrides": {}
         }
        ],
        "controlOverrides": {},
-       "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+       "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
       },
       "imageRatio": {
        "mode": "preset",
@@ -4261,11 +4261,11 @@
       },
       "freeGenerationInstructions": {
        "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-       "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+       "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
       },
       "freeGenerationDesignInstructions": {
        "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-       "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+       "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
       },
       "systemExecution": {
        "directionId": "system-pov",
@@ -5008,7 +5008,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -5191,7 +5191,7 @@
       "system-pov": {
        "name": "POV",
        "outputMode": "illustration",
-       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+       "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
        "system": {
         "options": [],
         "values": {},
@@ -5375,7 +5375,7 @@
        {
         "id": "scene-default",
         "name": "삽화",
-        "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+        "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
         "customInstruction": {
          "enabled": true,
          "text": ""
@@ -5385,7 +5385,7 @@
        {
         "id": "scene-pov",
         "name": "pov 연출",
-        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+        "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
         "scenePresetId": "pov",
         "customInstruction": {
          "enabled": true,
@@ -5417,7 +5417,7 @@
        }
       ],
       "controlOverrides": {},
-      "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+      "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
      },
      "imageRatio": {
       "mode": "preset",
@@ -5438,11 +5438,11 @@
      },
      "freeGenerationInstructions": {
       "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-      "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+      "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
      },
      "freeGenerationDesignInstructions": {
       "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-      "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+      "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
      },
      "systemExecution": {
       "directionId": "default",
@@ -5467,7 +5467,7 @@
         {
          "id": "scene-default",
          "name": "삽화",
-         "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+         "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
          "customInstruction": {
           "enabled": true,
           "text": ""
@@ -5477,7 +5477,7 @@
         {
          "id": "scene-pov",
          "name": "pov 연출",
-         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+         "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
          "scenePresetId": "pov",
          "customInstruction": {
           "enabled": true,
@@ -5509,7 +5509,7 @@
         }
        ],
        "controlOverrides": {},
-       "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+       "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
       },
       "imageRatio": {
        "mode": "preset",
@@ -5530,11 +5530,11 @@
       },
       "freeGenerationInstructions": {
        "character": "Create a new character for each visibly present, distinct, unregistered entity that has an independent form in the scene, regardless of its origin, duration of appearance, activity, or body type. Do not restrict eligibility to particular entity types.\n\nWhen the scene establishes an entity as an independent participant, treat it as a character even if its name or material would ordinarily describe a surface or object.\n\nExclude an entity as an inanimate prop only when there is no evidence anywhere in the depicted scene of animation, agency, or participation as an actor.\n\nExclude entities that are only mentioned, depictions of entities rather than independently present participants, and background entities that cannot be individually distinguished.",
-       "outfit": "Compare only clothing supported by the source with existing outfits for the same character and form. Treat missing or unmentioned details as unknown, not as mismatches.\n\nWording differences and incidental variations alone do not establish a different outfit. Explicit differences in the main garments, their combination, or contextually distinguishing features do.\n\nPrefer the existing outfit best supported by the current clothing evidence. When the evidence does not distinguish between compatible outfits, retain the current outfit if available. Missing descriptions alone do not break outfit continuity, but explicit incompatible clothing evidence overrides it.\n\nFor a character eligible for outfit creation, propose a new outfit only when the source establishes what the character is wearing and no existing outfit in the selected form reasonably matches it. Do not infer a clothing change solely from a change of time, place, or activity."
+       "outfit": "Compare source-evidenced clothing with existing outfits for this Actor and form. Missing details are unknown. Wording and incidental variations do not distinguish outfits; differences in main garments, combinations or identifying features can. Choose the best match, retaining the current outfit on a tie unless contradicted. Propose a new outfit only for an eligible Actor when the scene establishes what is worn and no outfit matches. Time, place or activity alone cannot establish a change."
       },
       "freeGenerationDesignInstructions": {
        "character": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-       "outfit": "Design one complete outfit that can be depicted consistently across images. Preserve explicitly established clothing details and coherently complete unspecified details.\n\nSpecify each garment's color, concrete type, and defining length, cut, or silhouette, and each accessory's color or finish and concrete shape. Go beyond generic item types and complete the details that distinguish this outfit."
+       "outfit": "Design a repeatable outfit. Preserve established garments and coherently complete unspecified details: color, type and defining cut, length or silhouette for garments; color or finish and distinctive shape for accessories."
       },
       "systemExecution": {
        "directionId": "default",

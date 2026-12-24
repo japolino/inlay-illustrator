@@ -448,14 +448,14 @@
    "actor.m0ais.6ynrym": "lore:bob",
    "actor.1fmv888.fk4pvw": "persona::p1"
   },
-  "requestPayload": "fnv1a64-f249af70dc0f0a39",
+  "requestPayload": "fnv1a64-9e8eefa6d324f091",
   "localProjection": {
    "allowedSizeIds": [
     5
    ],
    "characterCoordinates": "fixed"
   },
-  "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+  "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
  },
  "plans": [
   {
@@ -1445,10 +1445,10 @@
     }
    },
    "analysisMetadata": {
-    "hash": "fnv1a64-7b4f1035ef855d82"
+    "hash": "fnv1a64-cfc7987d8e9663e6"
    },
    "decision": {
-    "hash": "fnv1a64-1fce4a8c7be21e98"
+    "hash": "fnv1a64-3721ec85d8c6ecac"
    },
    "analyzerContinuity": {
     "previous_modifiers": {
@@ -1626,7 +1626,7 @@
     }
    },
    "generationRecord": {
-    "hash": "fnv1a64-692970e32c431cca"
+    "hash": "fnv1a64-95568f05fd59399e"
    }
   }
  ],
@@ -1727,7 +1727,7 @@
     }
    },
    "referenceExclusions": {
-    "catalog": "fnv1a64-554a124a78533747",
+    "catalog": "fnv1a64-f55492f17e8361d4",
     "actors": {
      "lore:alice": [],
      "persona:persona::p1": []
@@ -1890,7 +1890,7 @@
     }
    },
    "referenceExclusions": {
-    "catalog": "fnv1a64-554a124a78533747"
+    "catalog": "fnv1a64-f55492f17e8361d4"
    }
   },
   "outfitRefs": {

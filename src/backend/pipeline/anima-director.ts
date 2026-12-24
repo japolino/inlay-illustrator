@@ -3,6 +3,8 @@ import { formatAnimaFlatPrompt } from "../../engine/compose/provider-prompt.js";
 import { ANIMA_DEFAULT_POSITIVE_PROMPT, type BeatType, type EffectiveCharxSettings } from "../../shared/contract/index.js";
 import type { BackendServices } from "../services/types.js";
 import type { GenerateMessageRequest } from "./generate.js";
+import { layoutCanvas, type SceneLayout } from "../../shared/scene-layout.js";
+import { layoutBrief, layoutCast, layoutContract, layoutGesture, plannedLayout } from "./layout-direction.js";
 
 // The same shot grammar and field order used in the Liquid Gold and rooftop studies.
 const guides = {
@@ -75,7 +77,7 @@ export function serializeFrame(value: unknown, anchors: ReadonlyMap<string, stri
   return frame.length >= 40 && frame.split(/\s+/).length <= 160 ? frame : undefined;
 }
 
-function applyFrame(item: BatchItem, frame: string, source: EffectiveCharxSettings): BatchItem {
+function applyFrame(item: BatchItem, frame: string, source: EffectiveCharxSettings, sceneLayout?: SceneLayout): BatchItem {
   const span = item.promptSegments?.artistPositive;
   const artist = span && item.promptPlan.globalPositive.slice(span.start, span.end);
   const style = source.animaPositivePrompt === ANIMA_DEFAULT_POSITIVE_PROMPT
@@ -87,6 +89,9 @@ function applyFrame(item: BatchItem, frame: string, source: EffectiveCharxSettin
   }).positivePrompt;
   return {
     ...item,
+    // The dispatcher carries a providerRef through retries. Give each slot a private copy,
+    // including when two different compositions happen to use exactly the same prompt.
+    providerRef: sceneLayout ? Object.assign({}, item.providerRef, { sceneLayout }) : item.providerRef,
     // Old outfit spans refer to the long caption and cannot be used for editing the new one.
     promptSegments: { outfits: {} },
     prepareProviderPrompt(context) {
@@ -105,6 +110,7 @@ export function createAnimaDirector(
   services: Pick<BackendServices, "llm" | "log" | "events">, req: GenerateMessageRequest,
   snapshot: unknown, source: EffectiveCharxSettings, label: (identity: string) => string,
   previewSize?: { width?: number; height?: number },
+  sceneLayoutEnabled = false,
 ) {
   const { inlayShotDirections: directions, inlayRecentFrames: recent } = snapshot as Snapshot;
   if (!directions || !req.config.jevConnection.autoDirection || req.config.jevConnection.cinematicAnima === false ||
@@ -144,18 +150,25 @@ export function createAnimaDirector(
         };
       });
       const earlier = [slots.get(index - 2), slots.get(index - 1)].map(s => s?.beforeText).filter(Boolean).join(" ");
-      return [{ position, index, shot: {
+      const stage = sceneLayoutEnabled ? layoutBrief(direction.beat, req.config.jevConnection.layoutByBeat?.[direction.beat]) : undefined;
+      const width = previewSize?.width ?? plan.width;
+      const height = previewSize?.height ?? plan.height;
+      const box = stage ? layoutCanvas(width, height) : { width, height };
+      return [{ position, index, stage, box, shot: {
         id: String(index), guide: guideByBeat[direction.beat], ...direction,
         earlier: earlier.slice(-750), moment: slot.beforeText.slice(-2500), actors,
-        canvas: [previewSize?.width ?? plan.width, previewSize?.height ?? plan.height],
+        canvas: [box.width, box.height],
+        ...(stage ? { stage: stage.direction } : {}),
       } }];
     });
     tasks.sort((a, b) => a.index - b.index);
     let previous: { view: string; cast: string; environment: string } | undefined;
-    for (let start = 0; start < tasks.length; start += 5) {
-      const group = tasks.slice(start, start + 5);
+    const groupSize = tasks.some(t => t.stage) ? 2 : 5;
+    for (let start = 0; start < tasks.length; start += groupSize) {
+      const group = tasks.slice(start, start + groupSize);
       const shots = group.map(task => task.shot);
       const rules = [...new Set(shots.map(s => s.guide))].map(key => key + "\n" + guides[key]);
+      if (group.some(t => t.stage)) rules.push(layoutContract);
       const check = () => {
         if (req.signal.aborted) throw new DOMException("Illustration cancelled", "AbortError");
       };
@@ -182,17 +195,31 @@ export function createAnimaDirector(
       await req.assertTarget();
       const frames = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
       const directed: number[] = [];
-      for (const { position, index, shot } of group) {
+      const missed: number[] = [];
+      const mapped: number[] = [];
+      for (const { position, index, shot, stage, box } of group) {
         const anchors = new Map<string, string>();
         for (const a of shot.actors) if (a.token && a.fixed) anchors.set(a.token, a.fixed);
         const row = frames[String(index)] as Record<string, string>;
-        const frame = serializeFrame(row, anchors, shot.beat === "impact");
+        if (!row || typeof row.cast !== "string" || typeof row.actor !== "string") continue;
+        const layout = stage && plannedLayout(row.layout, shot.beat, stage.strength, row.camera!, box.width, box.height, stage.auto);
+        const frame = serializeFrame(stage ? { ...row, cast: layoutCast(row.cast),
+          actor: layout ? layoutGesture(row.actor, layout, row.view) : row.actor } : row,
+          anchors, shot.beat === "impact");
         if (!frame) continue;
         previous = { view: row.view!, cast: row.cast!.match(/@A\d+\b/g)?.filter(t => anchors.has(t)).join(", ") ?? "", environment: row.environment! };
-        result[position] = applyFrame(items[position]!, frame, source);
+        if (layout) mapped.push(index);
+        else if (stage && !(row.layout === null && /\bno humans\b/i.test(row.cast!))) missed.push(index);
+        result[position] = applyFrame(items[position]!, frame, source, layout);
         directed.push(index);
       }
       if (directed.length !== group.length) notifyFallback();
+      if (mapped.length) services.log.append("info", "pipeline", "Scene layouts ready", { slots: mapped });
+      if (missed.length) {
+        services.log.append("warn", "pipeline", "Invalid scene layout. Keeping the directed prompt.", { slots: missed });
+        services.events.emit("notice", { tone: "warning", key: "scene-layout:" + req.jobId,
+          message: "The director could not place every shape. Affected shots will use the prompt alone." });
+      }
       services.log.append(directed.length === group.length ? "info" : "warn", "pipeline",
         "Anima directed " + directed.length + "/" + group.length + " frames", { slots: directed });
     }

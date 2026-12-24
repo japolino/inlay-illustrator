@@ -228,6 +228,8 @@ export interface ResolvedImageTarget {
   model: string;
   isNovelAIV5: boolean;
   comfyuiWorkflowId: string;
+  /** True only when the selected API graph maps InlaySceneLayout.layout_json. */
+  sceneLayoutEnabled?: boolean;
   /**
    * The connection's saved parameters could be read (Lumiverse returns `default_parameters` with the connection), so its saved
    * `rawRequestOverride` is merged under ours. False: a raw override we send would replace one the user saved unseen.
@@ -250,7 +252,7 @@ export interface NovelAIImageOptions {
   /** Per-character prompts (V4+). Negative per character + center go through `rawRequestOverride`. */
   characters?: Array<{ prompt: string; negativePrompt: string; center?: { x: number; y: number } }>;
   /** Director (character) reference, V4.5 models only (dropped with a log line on V5). */
-  characterReferences?: Array<ImageBytes & { strength: number; fidelity: number; type: CharacterReferenceType }>;
+  characterReferences?: Array<ImageBytes & { strength: number; fidelity: number; type: CharacterReferenceType | "outfit"; preferSameOutfit?: boolean }>;
   /** img2img through rawRequestOverride `{action:"img2img", parameters:{image, strength, noise}}`. */
   imageToImage?: ImageBytes & { strength: number; noise: number };
   /** Already-final body fields to merge into rawRequestOverride (escape hatch). */
@@ -260,6 +262,7 @@ export interface NovelAIImageOptions {
 }
 
 export interface ComfyImageOptions {
+  sceneLayout?: import("../../shared/scene-layout.js").SceneLayout;
   /** img2img / reference source through `resolvedSourceImages` (+ denoise) when the workflow maps `init_image`. */
   sourceImage?: ImageBytes;
   denoise?: number;
@@ -289,6 +292,7 @@ export interface ImageGenerateRequest {
 }
 
 export interface ImageGenerateResult {
+  sceneLayout?: import("../../shared/scene-layout.js").SceneLayout;
   imageId: string;
   url: string;
   width: number;

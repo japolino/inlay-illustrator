@@ -257,7 +257,7 @@ export const IMAGE_LABELS = {
   connectionFailed: "Connection failed", // 연결 실패
   novelaiBox: "NovelAI",
   referenceEnabled: "Enable reference", // 레퍼런스 활성화
-  referenceV5Note: "NovelAI V5 models have no character reference.",
+  referenceV5Note: "When enabled, Inlay sends selected reference images to NovelAI V5. Outfit mode requires an outfit image.",
   referenceType: "Reference type", // 레퍼런스 타입
   referenceStrength: "Reference strength", // 레퍼런스 강도
   referenceFidelity: "Reference fidelity", // 레퍼런스 충실도

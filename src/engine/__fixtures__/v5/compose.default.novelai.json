@@ -435,7 +435,7 @@
    "actor.m0ais.6ynrym": "lore:bob",
    "actor.1fmv888.fk4pvw": "persona::p1"
   },
-  "requestPayload": "fnv1a64-420a363b97613771",
+  "requestPayload": "fnv1a64-7b50373cea25e4e1",
   "localProjection": {
    "allowedSizeIds": [
     1,
@@ -444,7 +444,7 @@
    ],
    "characterCoordinates": "fixed"
   },
-  "catalogFingerprint": "v5.fnv1a64-012361ced34fd132"
+  "catalogFingerprint": "v5.fnv1a64-920c459feb197843"
  },
  "plans": [
   {
@@ -2335,6 +2335,12 @@
      ],
      "a": [
       [
+       "action.clothing",
+       [
+        "actor"
+       ]
+      ],
+      [
        "effect.motion",
        [
         "actor"
@@ -2449,6 +2455,18 @@
        ]
       ],
       [
+       "state.clothing.coverage.lower",
+       [
+        "actor"
+       ]
+      ],
+      [
+       "state.clothing.coverage.upper",
+       [
+        "actor"
+       ]
+      ],
+      [
        "state.hair.condition",
        [
         "actor"
@@ -2480,8 +2498,7 @@
        "actor.free.object"
       ],
       "n": [
-       "actor.text.pose",
-       "actor.text.dialogue"
+       "actor.text.pose"
       ]
      },
      "c": {
@@ -2493,6 +2510,10 @@
     },
     "ci": {
      "g": [
+      [
+       "action.clothing",
+       "actor"
+      ],
       [
        "environment.setting",
        "global"
@@ -2512,6 +2533,14 @@
       [
        "state.clothing.arrangement",
        "actor"
+      ],
+      [
+       "state.clothing.coverage.lower",
+       "actor"
+      ],
+      [
+       "state.clothing.coverage.upper",
+       "actor"
       ]
      ],
      "n": [],
@@ -2525,7 +2554,7 @@
     "analysis_profile": "v5-hybrid",
     "v5_interaction_led": {
      "format": "novelai-v5-interaction-led-history-v1",
-     "catalogFingerprint": "v5.fnv1a64-012361ced34fd132",
+     "catalogFingerprint": "v5.fnv1a64-920c459feb197843",
      "normalizedGraph": {
       "slotNumber": 0,
       "status": "recovered",
@@ -3691,7 +3720,7 @@
        }
       },
       "referenceExclusions": {
-       "catalog": "fnv1a64-554a124a78533747"
+       "catalog": "fnv1a64-f55492f17e8361d4"
       }
      },
      "outfitRefs": {
@@ -3982,7 +4011,7 @@
       "analysis_profile": "v5-hybrid",
       "v5_interaction_led": {
        "format": "novelai-v5-interaction-led-history-v1",
-       "catalogFingerprint": "v5.fnv1a64-012361ced34fd132",
+       "catalogFingerprint": "v5.fnv1a64-920c459feb197843",
        "normalizedGraph": {
         "slotNumber": 0,
         "status": "recovered",
@@ -5148,7 +5177,7 @@
          }
         },
         "referenceExclusions": {
-         "catalog": "fnv1a64-554a124a78533747"
+         "catalog": "fnv1a64-f55492f17e8361d4"
         }
        },
        "outfitRefs": {
@@ -5536,6 +5565,12 @@
      ],
      "a": [
       [
+       "action.clothing",
+       [
+        "actor"
+       ]
+      ],
+      [
        "effect.motion",
        [
         "actor"
@@ -5650,6 +5685,18 @@
        ]
       ],
       [
+       "state.clothing.coverage.lower",
+       [
+        "actor"
+       ]
+      ],
+      [
+       "state.clothing.coverage.upper",
+       [
+        "actor"
+       ]
+      ],
+      [
        "state.hair.condition",
        [
         "actor"
@@ -5681,8 +5728,7 @@
        "actor.free.object"
       ],
       "n": [
-       "actor.text.pose",
-       "actor.text.dialogue"
+       "actor.text.pose"
       ]
      },
      "c": {
@@ -5694,6 +5740,10 @@
     },
     "ci": {
      "g": [
+      [
+       "action.clothing",
+       "actor"
+      ],
       [
        "environment.setting",
        "global"
@@ -5713,6 +5763,14 @@
       [
        "state.clothing.arrangement",
        "actor"
+      ],
+      [
+       "state.clothing.coverage.lower",
+       "actor"
+      ],
+      [
+       "state.clothing.coverage.upper",
+       "actor"
       ]
      ],
      "n": [],
@@ -5726,7 +5784,7 @@
     "analysis_profile": "v5-hybrid",
     "v5_interaction_led": {
      "format": "novelai-v5-interaction-led-history-v1",
-     "catalogFingerprint": "v5.fnv1a64-012361ced34fd132",
+     "catalogFingerprint": "v5.fnv1a64-920c459feb197843",
      "normalizedGraph": {
       "slotNumber": 1,
       "status": "degraded",
@@ -6380,7 +6438,7 @@
        }
       },
       "referenceExclusions": {
-       "catalog": "fnv1a64-554a124a78533747"
+       "catalog": "fnv1a64-f55492f17e8361d4"
       },
       "global": {
        "environment.setting": [
@@ -6661,7 +6719,7 @@
       "analysis_profile": "v5-hybrid",
       "v5_interaction_led": {
        "format": "novelai-v5-interaction-led-history-v1",
-       "catalogFingerprint": "v5.fnv1a64-012361ced34fd132",
+       "catalogFingerprint": "v5.fnv1a64-920c459feb197843",
        "normalizedGraph": {
         "slotNumber": 1,
         "status": "degraded",
@@ -7315,7 +7373,7 @@
          }
         },
         "referenceExclusions": {
-         "catalog": "fnv1a64-554a124a78533747"
+         "catalog": "fnv1a64-f55492f17e8361d4"
         },
         "global": {
          "environment.setting": [
@@ -7553,7 +7611,7 @@
     }
    },
    "referenceExclusions": {
-    "catalog": "fnv1a64-554a124a78533747",
+    "catalog": "fnv1a64-f55492f17e8361d4",
     "actors": {
      "lore:alice": [],
      "persona:persona::p1": [],
@@ -7762,7 +7820,7 @@
     }
    },
    "referenceExclusions": {
-    "catalog": "fnv1a64-554a124a78533747"
+    "catalog": "fnv1a64-f55492f17e8361d4"
    },
    "global": {
     "environment.setting": [

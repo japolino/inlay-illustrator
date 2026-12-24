@@ -12,6 +12,9 @@ replaces the old Lightboard pipeline of 0.9.x.
   next image, regenerate, and a click opens the zoom viewer.
 - **Zoom viewer.** Image history, prompt editing, character coordinates, seed and size, artist and outfit choice,
   AI prompt edit, delete image or slot, and the accumulated chat state.
+- **[Scene layout for Anima](integrations/comfyui/README.md)** is optional. The director draws people and props in
+  the camera view, marks grips and impacts, and sends the silhouettes to ComfyUI. In zoom you can inspect the SVG,
+  reframe the shot and adjust the strength before regenerating.
 - **Character asset manager.** A full-screen workspace per character: roster (lorebook characters, custom characters,
   personas), prompt analysis from text or images, forms and outfits, reference images, outfit image generation,
   artist presets, per-character settings.
@@ -24,8 +27,11 @@ replaces the old Lightboard pipeline of 0.9.x.
 2. Open the workspace and go to **Settings**.
 3. **Model settings:** choose the Lumiverse connection profile (and model) for the analyzer. JSON mode and a vision
    model give the best results. Use **Message test** to check it.
-4. **Image generation model settings:** choose a Lumiverse image generation connection. NovelAI (V4.5 / V4) gets the full
-   feature set (character prompts, coordinates, director references). ComfyUI and other providers get a flat prompt.
+4. In **Image generation model settings**, choose your Lumiverse connection. NovelAI V5 and V4.5 use structured
+   character prompts and coordinates. For V5 Full, Full Medium and Curated, **Enable reference** is a separate opt-in.
+   It sends selected images to NovelAI. Set the reference type, strength (0–5) and optional outfit preference.
+   With multiple references off, the planner can select a depicted character when several have references.
+   ComfyUI gets a flat prompt and can also receive character references and a scene layout when the workflow supports them.
 5. In the workspace, select the character, register the roster entries you want illustrated, and run the prompt
    analysis on the **Assets** or **Prompts** tab.
 6. Automatic generation is on by default. Turn it on or off in the drawer tab.
@@ -110,4 +116,6 @@ bun run build
 ## Credits
 
 The analyzer, prompt engine and workspace design are ported from the RisuAI plugin
-[Asset Maid](https://github.com/acahaAM/Asset-Maid) by acahaAM (ported from 0.9.88, kept in step with upstream up to 0.9.89.6).
+[Asset Maid](https://github.com/acahaAM/Asset-Maid) by acahaAM. The generation, asset analysis and automatic character/outfit engines
+follow [0.9.93.2](https://github.com/acahaAM/Asset-Maid/commit/3e61d741cd55008893c3c4be03100666f4719c2c).
+Inlay keeps its own Lumiverse UI, storage, streaming and provider adapters for NovelAI and ComfyUI.

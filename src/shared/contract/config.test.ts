@@ -92,7 +92,7 @@ describe("Lumiverse mapping", () => {
     expect(normalizeConfig({ analysis: { thinkingMode: "default" } }).analysis.reasoning.mode).toBe("inherit");
     expect(normalizeConfig({ analysis: { thinkingEnabled: true } }).analysis.reasoning.mode).toBe("custom");
   });
-  test("legacy naiModel becomes the image model; V5 disables director reference", () => {
+  test("legacy naiModel becomes the image model without opting in to V5 references", () => {
     const c = normalizeConfig({ novelai: { naiModel: "nai-diffusion-5-full", characterReferenceEnabled: true }, runtime: { generationProvider: "novelai" } });
     expect(c.image.model).toBe("nai-diffusion-5-full");
     expect(c.image.provider).toBe("novelai");

@@ -57,7 +57,11 @@ export type DeepPartial<T> = T extends readonly (infer _U)[] ? T : T extends obj
 export interface LlmConnectionSummary { id: string; name: string; provider: string; model: string; isDefault: boolean; hasApiKey: boolean }
 export interface DecisionConnectionSummary { id: string; name: string; provider: string; model: string; isDefault: boolean; hasApiKey: boolean }
 /** `generationProvider` / `promptCodec` are null for providers other than NovelAI and ComfyUI (not supported). */
-export interface ImageConnectionSummary { id: string; name: string; provider: string; model: string; isDefault: boolean; generationProvider: GenerationProvider | null; promptCodec: PromptCodecId | null }
+export interface ImageConnectionSummary {
+  id: string; name: string; provider: string; model: string; isDefault: boolean;
+  generationProvider: GenerationProvider | null; promptCodec: PromptCodecId | null;
+  workflows?: { id: string; name: string; active: boolean; sceneLayout: boolean }[];
+}
 export interface ModelOption { id: string; label: string }
 
 export interface BackendStatus {
@@ -301,6 +305,9 @@ export interface RegenerationOverrides {
   excludedCharacterIndexes?: number[];
   artistId?: string;
   outfitByActor?: Record<string, string>;
+  /** Regenerate only. Layout edits must belong to the selected entry's original plan. */
+  useSceneLayout?: boolean;
+  sceneLayoutEdit?: { entryId: string; scene: import("../scene-layout.js").SceneLayout };
 }
 
 export interface ZoomPromptSection {
@@ -322,6 +329,8 @@ export interface ZoomPromptSection {
   actorKey?: string;
 }
 export interface ZoomDetails {
+  sceneLayout?: import("../scene-layout.js").SceneLayout;
+  sceneLayoutAvailable?: boolean;
   chatId: string;
   messageKey: string;
   revisionId: string;

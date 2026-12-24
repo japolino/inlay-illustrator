@@ -16,7 +16,7 @@
  * (`pge`/`hge`/`gge` 108829-108878, coordinates + per-character negatives), the non-artist weight (`Cut`), seed (`Ii`/`c2`),
  * director references (V4.5 models only, `Out` 108882) and img2img.
  */
-import type { AssetRef, ProgressInfo } from "../../shared/contract/index.js";
+import { supportsV5References, type AssetRef, type ProgressInfo } from "../../shared/contract/index.js";
 import { applyNonArtistWeightToRequest, type NovelAIRequestBody } from "../../engine/compose/weights.js";
 import { prependRatingTag, stripPromptTags } from "../../engine/compose/rating.js";
 import type { RatingTag } from "../../engine/compose/types.js";
@@ -26,6 +26,8 @@ import type { ImageProviderAdapter, ImageProviderId } from "../../engine/engine.
 import { isAbortLike, RpcFailure } from "../rpc/errors.js";
 import type { BackendServices, ImageBytes, ImageGenerateRequest, ImageGenerateResult, NovelAIImageOptions } from "../services/types.js";
 import type { Infill } from "./scene-infill.js";
+import { readLayout } from "../../shared/scene-layout.js";
+import { readSceneReference } from "./scene-reference.js";
 
 /* ------------------------------------------------------------------------------------------------
  * Run registry
@@ -209,6 +211,7 @@ function engineResult(provider: ImageProviderId, result: ImageGenerateResult, ex
       model: result.model,
       attempts: result.attempts,
       sentParameters: result.sentParameters,
+      ...(result.sceneLayout ? { sceneLayout: result.sceneLayout } : {}),
       ...(result.sampling ? { novelaiSampling: result.sampling } : {}),
       ...rec(extra.providerMetadata),
     },
@@ -314,8 +317,7 @@ export function buildNovelAIRequest(
         }))
       : [],
   };
-  // AM jut 108952: director references only on V4.5 models with characterReferenceEnabled !== false
-  if (extras.characterReferences?.length && config.characterReferenceEnabled !== false && /^nai-diffusion-4-5/u.test(model)) novelai.characterReferences = extras.characterReferences;
+  if (extras.characterReferences?.length && canSendReferences(model, config)) novelai.characterReferences = extras.characterReferences;
   if (extras.imageToImage) novelai.imageToImage = extras.imageToImage;
   const generateRequest: ImageGenerateRequest = {
     purpose: ctx.purpose,
@@ -362,7 +364,12 @@ function withCrop(reference: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** AM `SAt` 167314 / `Yut` 109240: reference bytes (failures collected, never fatal). */
-async function prepareReferences(services: BackendServices, refs: unknown[], signal?: AbortSignal) {
+function canSendReferences(model: string, config: Rec): boolean {
+  return config.characterReferenceEnabled !== false &&
+    (/^nai-diffusion-4-5/u.test(model) || (supportsV5References(model) && config.v5ReferenceEnabled === true));
+}
+
+async function prepareReferences(services: BackendServices, refs: unknown[], signal?: AbortSignal, v5 = false) {
   const references: NonNullable<NovelAIImageOptions["characterReferences"]> = [];
   const failures: Array<{ asset: string; error: string }> = [];
   for (const raw of refs) {
@@ -374,9 +381,10 @@ async function prepareReferences(services: BackendServices, refs: unknown[], sig
       const type = str(r.type);
       references.push({
         ...prepared,
-        strength: num(r.strength, 0.6, 0, 1),
+        strength: num(r.strength, 0.6, 0, v5 ? 5 : 1),
         fidelity: num(r.fidelity, 1, 0, 1),
-        type: (type === "style" || type === "character&style" ? type : "character") as "character",
+        type: type === "style" || type === "character&style" || (v5 && type === "outfit") ? type : "character",
+        ...(v5 ? { preferSameOutfit: r.preferSameOutfit === true } : {}),
       });
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -396,10 +404,10 @@ export function createNovelAIAdapter(services: BackendServices, registry: Provid
       const signal = (request.signal as AbortSignal | undefined) ?? options.signal;
       onEvent?.({ type: "stage", provider: "novelai", requestId: "", stage: "queued" });
       const refs = Array.isArray(request.references) ? request.references : [];
-      // AM `Hmt.prepare` 138491: references are only read when they will be sent (enabled, NovelAI 4.5).
+      // Resolve the actual target and opt-in before reading any reference bytes.
       const refModel = str(ctx.model) || str(rec(request.config).naiModel);
-      const sendsRefs = rec(request.config).characterReferenceEnabled !== false && /^nai-diffusion-4-5/u.test(refModel);
-      const prepared = refs.length && sendsRefs ? await prepareReferences(services, refs, signal) : { references: [], failures: [] };
+      const sendsRefs = canSendReferences(refModel, rec(request.config));
+      const prepared = refs.length && sendsRefs ? await prepareReferences(services, refs, signal, supportsV5References(refModel)) : { references: [], failures: [] };
       const i2iRaw = rec(request.imageToImage);
       const i2iImage = request.imageToImage ? toImageBytes(i2iRaw.image) : null;
       // AM 138091
@@ -433,7 +441,9 @@ export function createComfyAdapter(services: BackendServices, registry: Provider
       const signal = (request.signal as AbortSignal | undefined) ?? options.signal;
       options.onEvent?.({ type: "stage", provider: "comfy-ui", requestId: "", stage: "connecting" });
       // AM lht 114092: outfit / character reference bytes prepared by comfyUIReferences.prepare
-      const source = toImageBytes(request.outfitReference) ?? toImageBytes(request.characterReference);
+      const outfit = toImageBytes(request.outfitReference);
+      const source = outfit ?? toImageBytes(request.characterReference);
+      const sceneLayout = readLayout(rec(request.providerRef).sceneLayout ?? request.sceneLayout);
       const seedText = normalizeSeed(request.seed);
       const result = await generateImage(
         services,
@@ -444,7 +454,8 @@ export function createComfyAdapter(services: BackendServices, registry: Provider
           width: Math.max(1, Math.round(Number(request.width) || 832)),
           height: Math.max(1, Math.round(Number(request.height) || 1216)),
           seed: seedText ? Number(seedText) : randomSeed(),
-          comfy: { ...(ctx.comfyuiWorkflowId ? { workflowId: ctx.comfyuiWorkflowId } : {}), ...(source ? { sourceImage: source } : {}) },
+          comfy: { ...(ctx.comfyuiWorkflowId ? { workflowId: ctx.comfyuiWorkflowId } : {}), ...(source ? { sourceImage: source } : {}),
+            ...(sceneLayout ? { sceneLayout } : {}) },
           ...(ctx.connectionId ? { connectionId: ctx.connectionId } : {}),
           ...(ctx.model ? { model: ctx.model } : {}),
           ...(ctx.ownerChatId ? { ownerChatId: ctx.ownerChatId } : {}),
@@ -454,7 +465,12 @@ export function createComfyAdapter(services: BackendServices, registry: Provider
         { signal, onProgress: (p) => emitProgress("comfy-ui", options.onEvent, ctx, p) },
       );
       options.onEvent?.({ type: "stage", provider: "comfy-ui", requestId: "", stage: "completed" });
-      return engineResult("comfy-ui", result);
+      const sent = rec(result.sentParameters).resolvedSourceImages;
+      const ref = source && Array.isArray(sent) && sent.length && (result.sceneLayout || request.reuseSceneReference)
+        ? readSceneReference({ connectionId: ctx.connectionId, workflowId: ctx.comfyuiWorkflowId ?? "",
+            role: outfit ? "outfit" : "character", asset: rec(outfit ? request.outfitReference : request.characterReference).inlayAsset })
+        : undefined;
+      return engineResult("comfy-ui", result, ref ? { providerMetadata: { sceneReference: ref } } : {});
     },
   };
 }
@@ -472,7 +488,7 @@ export function createComfyReferencePreparer(services: BackendServices) {
     async prepare(reference: Record<string, unknown>, options: { signal?: AbortSignal } = {}) {
       const asset = withCrop(reference);
       const bytes = await services.imageBytes.getAsset(asset as unknown as AssetRef, { signal: options.signal });
-      return { bytes: base64ToBytes(bytes.data), mimeType: bytes.mimeType, extension: extensionFor(bytes.mimeType) };
+      return { bytes: base64ToBytes(bytes.data), mimeType: bytes.mimeType, extension: extensionFor(bytes.mimeType), inlayAsset: asset };
     },
   };
 }

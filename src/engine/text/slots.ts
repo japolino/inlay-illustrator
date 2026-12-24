@@ -37,6 +37,8 @@ export interface IllustrationSlot {
 }
 
 export interface ParagraphSlotSplit {
+  /** Paragraph text before paragraphText and whitespace normalization. */
+  sourceParagraphs: string[];
   /** Non-empty paragraphs, whitespace collapsed to single spaces. */
   paragraphs: string[];
   /** Offsets in the input text right after each kept separator (all paragraphs but the last). */

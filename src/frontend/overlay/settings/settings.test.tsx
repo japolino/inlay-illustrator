@@ -236,6 +236,63 @@ function input(element: Element, value: string) {
 }
 
 describe("settings pages (DOM)", () => {
+  test("a layout workflow is optional, enables direction on request and keeps the connection default", async () => {
+    const { mock, controller } = await openSettings("image-model", m => {
+      Object.assign(m.db.config.image, { provider: "comfyui", connectionId: "img-comfy", comfyuiWorkflowId: "" });
+      Object.assign(m.db.config.jevConnection, { autoDirection: false, cinematicAnima: false });
+      const conn = m.db.imageConnections.find(c => c.id === "img-comfy")!;
+      conn.workflows = [
+        { id: "original", name: "Base", active: true, sceneLayout: false },
+        { id: "mapped", name: "Mapped", active: false, sceneLayout: true },
+      ];
+    });
+    try {
+      const select = async (label: string) => {
+        (await until(() => doc.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Saved workflow"]'))).click();
+        (await until(() => [...doc.querySelectorAll<HTMLElement>('[role="option"]')].find(o => o.textContent?.includes(label)))).click();
+      };
+      await select("Mapped");
+      const hint = await until(() => doc.querySelector<HTMLElement>("[data-ii-layout-workflow]"));
+      expect(hint.textContent).toContain("Paused");
+      expect(mock.db.config.image.comfyuiWorkflowId).toBe("mapped");
+      hint.querySelector("button")!.click();
+      await until(() => hint.textContent?.includes("Ready"));
+      expect(mock.db.config.jevConnection.cinematicAnima).toBe(true);
+      expect(mock.db.config.jevConnection.autoDirection).toBe(true);
+      await select("Follow connection");
+      await until(() => !doc.querySelector("[data-ii-layout-workflow]"));
+      expect(mock.db.config.image.comfyuiWorkflowId).toBe("");
+      expect(mock.db.imageConnections.find(c => c.id === "img-comfy")!.workflows?.find(w => w.active)?.id).toBe("original");
+    } finally {
+      controller.destroy();
+    }
+  });
+
+  test("the per-beat layout selector persists individual strengths and can restore Auto", async () => {
+    const { mock, controller } = await openSettings("model", m => {
+      Object.assign(m.db.config.jevConnection, { autoDirection: true, cinematicAnima: true });
+    });
+    try {
+      const select = async (beat: string, label: string) => {
+        const combo = await until(() => doc.querySelector<HTMLButtonElement>('[aria-label="' + beat + ' layout strength"]'));
+        combo.closest("details")!.open = true;
+        combo.click();
+        (await until(() => [...doc.querySelectorAll<HTMLElement>('[role="option"]')].find(o => o.textContent?.includes(label)))).click();
+      };
+      const settings = () => mock.db.config.jevConnection.layoutByBeat;
+      await select("Impact", "Firm");
+      await until(() => settings()?.impact === "firm");
+      await select("Everyday", "Prompt only");
+      await until(() => settings()?.everyday === "off");
+      expect(settings()?.impact).toBe("firm");
+      await select("Impact", "Auto");
+      await until(() => !settings()?.impact);
+      expect(settings()?.everyday).toBe("off");
+    } finally {
+      controller.destroy();
+    }
+  });
+
   test("model page: number fields are drafts saved by the header button", async () => {
     const { mock, controller } = await openSettings("model");
     const field = await until(() => doc.querySelector('[data-settings-page="model"] input[type="number"]'));

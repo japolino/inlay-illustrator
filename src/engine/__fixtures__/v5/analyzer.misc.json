@@ -7,12 +7,12 @@
     {
      "id": "scene-default",
      "name": "삽화",
-     "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+     "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
     },
     {
      "id": "scene-pov",
      "name": "pov 연출",
-     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
      "scenePresetId": "pov"
     },
     {
@@ -28,7 +28,7 @@
      "scenePresetId": "comic"
     }
    ],
-   "customText": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+   "customText": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
   },
   "imageRatio": {
    "mode": "preset",
@@ -61,7 +61,7 @@
  "analysisPresets": {
   "scene": {
    "default": {
-    "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+    "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
     "presentation": {
      "label": "삽화",
      "description": "장면의 흐름에 맞춰 AI가 자유롭고 다양한 연출을 적용합니다.",
@@ -71,7 +71,7 @@
    "options": [
     {
      "id": "pov",
-     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
      "variables": {
       "preset.camera.viewpoint": "persona_first_person",
       "preset.persona.visibility": "partial",
@@ -197,12 +197,12 @@
    {
     "id": "scene-default",
     "name": "삽화",
-    "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events."
+    "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear."
    },
    {
     "id": "scene-pov",
     "name": "pov 연출",
-    "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+    "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
     "scenePresetId": "pov"
    },
    {

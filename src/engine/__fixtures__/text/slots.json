@@ -16,6 +16,11 @@
        "Second paragraph.",
        "Third paragraph."
       ],
+      "sourceParagraphs": [
+       "First paragraph.",
+       "Second paragraph.",
+       "Third paragraph."
+      ],
       "insertionOffsets": [
        18,
        37
@@ -57,6 +62,11 @@
        "Second paragraph.",
        "Third paragraph."
       ],
+      "sourceParagraphs": [
+       "First paragraph.",
+       "Second paragraph.",
+       "Third paragraph."
+      ],
       "insertionOffsets": [
        18,
        37
@@ -94,6 +104,9 @@
       "paragraphs": [
        "Only one paragraph here."
       ],
+      "sourceParagraphs": [
+       "Only one paragraph here."
+      ],
       "insertionOffsets": [],
       "slots": []
      }
@@ -113,6 +126,9 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "Only one paragraph here."
+      ],
+      "sourceParagraphs": [
        "Only one paragraph here."
       ],
       "insertionOffsets": [],
@@ -138,6 +154,7 @@
     "split": {
      "ok": {
       "paragraphs": [],
+      "sourceParagraphs": [],
       "insertionOffsets": [],
       "slots": []
      }
@@ -157,6 +174,7 @@
     "slots": {
      "ok": {
       "paragraphs": [],
+      "sourceParagraphs": [],
       "insertionOffsets": [],
       "slots": [],
       "noSlotsDiagnostics": {
@@ -183,6 +201,11 @@
        "Line one.",
        "Line two.",
        "Line three."
+      ],
+      "sourceParagraphs": [
+       "Line one.",
+       "Line two.",
+       "Line three.\r\n"
       ],
       "insertionOffsets": [
        13,
@@ -224,6 +247,11 @@
        "Line one.",
        "Line two.",
        "Line three."
+      ],
+      "sourceParagraphs": [
+       "Line one.",
+       "Line two.",
+       "Line three.\r\n"
       ],
       "insertionOffsets": [
        13,
@@ -260,6 +288,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "A",
+       "B",
+       "C"
+      ],
+      "sourceParagraphs": [
        "A",
        "B",
        "C"
@@ -301,6 +334,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "A",
+       "B",
+       "C"
+      ],
+      "sourceParagraphs": [
        "A",
        "B",
        "C"
@@ -344,6 +382,11 @@
        "Visible one.",
        "Visible two."
       ],
+      "sourceParagraphs": [
+       "<Thoughts>\nplanning\n\nmore planning\n</Thoughts>",
+       "Visible one.",
+       "Visible two."
+      ],
       "insertionOffsets": [
        48,
        62
@@ -382,6 +425,11 @@
      "ok": {
       "paragraphs": [
        "<Thoughts> planning more planning </Thoughts>",
+       "Visible one.",
+       "Visible two."
+      ],
+      "sourceParagraphs": [
+       "<Thoughts>\nplanning\n\nmore planning\n</Thoughts>",
        "Visible one.",
        "Visible two."
       ],
@@ -424,6 +472,11 @@
        "X",
        "Y"
       ],
+      "sourceParagraphs": [
+       "<Thoughts>a\n\n<Thoughts>b\n\nc</Thoughts>\n\nd</Thoughts>",
+       "X",
+       "Y"
+      ],
       "insertionOffsets": [
        54,
        57
@@ -465,6 +518,11 @@
        "X",
        "Y"
       ],
+      "sourceParagraphs": [
+       "<Thoughts>a\n\n<Thoughts>b\n\nc</Thoughts>\n\nd</Thoughts>",
+       "X",
+       "Y"
+      ],
       "insertionOffsets": [
        54,
        57
@@ -500,6 +558,12 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "Start.",
+       "<Thoughts>never closed",
+       "still",
+       "End."
+      ],
+      "sourceParagraphs": [
        "Start.",
        "<Thoughts>never closed",
        "still",
@@ -550,6 +614,12 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "Start.",
+       "<Thoughts>never closed",
+       "still",
+       "End."
+      ],
+      "sourceParagraphs": [
        "Start.",
        "<Thoughts>never closed",
        "still",
@@ -603,146 +673,7 @@
        "Bob waves <img src=\"carol.webp\">",
        "The end."
       ],
-      "insertionOffsets": [
-       36,
-       56,
-       90
-      ],
-      "slots": [
-       {
-        "slotId": "illustration:msg-1:slot:0",
-        "sourceImageToken": "slot:illustration:msg-1:slot:0",
-        "index": 0,
-        "beforeText": "Alice smiles. {{img::alice_smile}}",
-        "afterText": "{{image::bob.png}}"
-       },
-       {
-        "slotId": "illustration:msg-1:slot:1",
-        "sourceImageToken": "slot:illustration:msg-1:slot:1",
-        "index": 1,
-        "beforeText": "{{image::bob.png}}",
-        "afterText": "Bob waves <img src=\"carol.webp\">"
-       },
-       {
-        "slotId": "illustration:msg-1:slot:2",
-        "sourceImageToken": "slot:illustration:msg-1:slot:2",
-        "index": 2,
-        "beforeText": "Bob waves <img src=\"carol.webp\">",
-        "afterText": "The end."
-       }
-      ]
-     }
-    },
-    "strip": {
-     "ok": "Alice smiles. {{img::alice_smile}}\n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
-    },
-    "stripNames": {
-     "ok": "Alice smiles. \n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
-    },
-    "native": {
-     "ok": [
-      {
-       "sourceMarkup": "{{img::alice_smile}}",
-       "sourceOffset": 14,
-       "detectorName": ""
-      },
-      {
-       "sourceMarkup": "{{image::bob.png}}",
-       "sourceOffset": 36,
-       "detectorName": ""
-      },
-      {
-       "sourceMarkup": "<img src=\"carol.webp\">",
-       "sourceOffset": 66,
-       "detectorName": ""
-      }
-     ]
-    },
-    "tokens": {
-     "ok": [
-      {
-       "full": "{{img::alice_smile}}",
-       "tokenName": "alice_smile",
-       "characterName": "alice_smile",
-       "markupType": "risu_img",
-       "index": 0,
-       "offset": 14,
-       "end": 34,
-       "before": "Alice smiles. ",
-       "after": "\n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
-      },
-      {
-       "full": "{{image::bob.png}}",
-       "tokenName": "bob.png",
-       "characterName": "bob",
-       "markupType": "risu_image",
-       "index": 1,
-       "offset": 36,
-       "end": 54,
-       "before": "Alice smiles. {{img::alice_smile}}\n\n",
-       "after": "\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
-      },
-      {
-       "full": "<img src=\"carol.webp\">",
-       "tokenName": "carol.webp",
-       "characterName": "carol",
-       "markupType": "html_img_src",
-       "index": 2,
-       "offset": 66,
-       "end": 88,
-       "before": "Alice smiles. {{img::alice_smile}}\n\n{{image::bob.png}}\n\nBob waves ",
-       "after": "\n\nThe end."
-      }
-     ]
-    },
-    "slots": {
-     "ok": {
-      "paragraphs": [
-       "Alice smiles.",
-       "Bob waves",
-       "The end."
-      ],
-      "insertionOffsets": [
-       36,
-       90
-      ],
-      "slots": [
-       {
-        "slotId": "illustration:msg-1:slot:0",
-        "sourceImageToken": "slot:illustration:msg-1:slot:0",
-        "index": 0,
-        "beforeText": "Alice smiles.",
-        "afterText": "Bob waves"
-       },
-       {
-        "slotId": "illustration:msg-1:slot:1",
-        "sourceImageToken": "slot:illustration:msg-1:slot:1",
-        "index": 1,
-        "beforeText": "Bob waves",
-        "afterText": "The end."
-       }
-      ]
-     }
-    }
-   }
-  },
-  {
-   "input": {
-    "name": "nativeTokens/charx",
-    "messageKey": "illustration:msg-1",
-    "content": "Alice smiles. {{img::alice_smile}}\n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end.",
-    "detectors": [
-     {
-      "scriptName": "img_tag",
-      "source": "\\[IMG:([^\\]]+)\\]",
-      "flags": "g"
-     }
-    ]
-   },
-   "expected": {
-    "split": {
-     "ok": {
-      "paragraphs": [
+      "sourceParagraphs": [
        "Alice smiles. {{img::alice_smile}}",
        "{{image::bob.png}}",
        "Bob waves <img src=\"carol.webp\">",
@@ -847,6 +778,167 @@
        "Bob waves",
        "The end."
       ],
+      "sourceParagraphs": [
+       "Alice smiles. ",
+       "Bob waves ",
+       "The end."
+      ],
+      "insertionOffsets": [
+       36,
+       90
+      ],
+      "slots": [
+       {
+        "slotId": "illustration:msg-1:slot:0",
+        "sourceImageToken": "slot:illustration:msg-1:slot:0",
+        "index": 0,
+        "beforeText": "Alice smiles.",
+        "afterText": "Bob waves"
+       },
+       {
+        "slotId": "illustration:msg-1:slot:1",
+        "sourceImageToken": "slot:illustration:msg-1:slot:1",
+        "index": 1,
+        "beforeText": "Bob waves",
+        "afterText": "The end."
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "input": {
+    "name": "nativeTokens/charx",
+    "messageKey": "illustration:msg-1",
+    "content": "Alice smiles. {{img::alice_smile}}\n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end.",
+    "detectors": [
+     {
+      "scriptName": "img_tag",
+      "source": "\\[IMG:([^\\]]+)\\]",
+      "flags": "g"
+     }
+    ]
+   },
+   "expected": {
+    "split": {
+     "ok": {
+      "paragraphs": [
+       "Alice smiles. {{img::alice_smile}}",
+       "{{image::bob.png}}",
+       "Bob waves <img src=\"carol.webp\">",
+       "The end."
+      ],
+      "sourceParagraphs": [
+       "Alice smiles. {{img::alice_smile}}",
+       "{{image::bob.png}}",
+       "Bob waves <img src=\"carol.webp\">",
+       "The end."
+      ],
+      "insertionOffsets": [
+       36,
+       56,
+       90
+      ],
+      "slots": [
+       {
+        "slotId": "illustration:msg-1:slot:0",
+        "sourceImageToken": "slot:illustration:msg-1:slot:0",
+        "index": 0,
+        "beforeText": "Alice smiles. {{img::alice_smile}}",
+        "afterText": "{{image::bob.png}}"
+       },
+       {
+        "slotId": "illustration:msg-1:slot:1",
+        "sourceImageToken": "slot:illustration:msg-1:slot:1",
+        "index": 1,
+        "beforeText": "{{image::bob.png}}",
+        "afterText": "Bob waves <img src=\"carol.webp\">"
+       },
+       {
+        "slotId": "illustration:msg-1:slot:2",
+        "sourceImageToken": "slot:illustration:msg-1:slot:2",
+        "index": 2,
+        "beforeText": "Bob waves <img src=\"carol.webp\">",
+        "afterText": "The end."
+       }
+      ]
+     }
+    },
+    "strip": {
+     "ok": "Alice smiles. {{img::alice_smile}}\n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
+    },
+    "stripNames": {
+     "ok": "Alice smiles. \n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
+    },
+    "native": {
+     "ok": [
+      {
+       "sourceMarkup": "{{img::alice_smile}}",
+       "sourceOffset": 14,
+       "detectorName": ""
+      },
+      {
+       "sourceMarkup": "{{image::bob.png}}",
+       "sourceOffset": 36,
+       "detectorName": ""
+      },
+      {
+       "sourceMarkup": "<img src=\"carol.webp\">",
+       "sourceOffset": 66,
+       "detectorName": ""
+      }
+     ]
+    },
+    "tokens": {
+     "ok": [
+      {
+       "full": "{{img::alice_smile}}",
+       "tokenName": "alice_smile",
+       "characterName": "alice_smile",
+       "markupType": "risu_img",
+       "index": 0,
+       "offset": 14,
+       "end": 34,
+       "before": "Alice smiles. ",
+       "after": "\n\n{{image::bob.png}}\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
+      },
+      {
+       "full": "{{image::bob.png}}",
+       "tokenName": "bob.png",
+       "characterName": "bob",
+       "markupType": "risu_image",
+       "index": 1,
+       "offset": 36,
+       "end": 54,
+       "before": "Alice smiles. {{img::alice_smile}}\n\n",
+       "after": "\n\nBob waves <img src=\"carol.webp\">\n\nThe end."
+      },
+      {
+       "full": "<img src=\"carol.webp\">",
+       "tokenName": "carol.webp",
+       "characterName": "carol",
+       "markupType": "html_img_src",
+       "index": 2,
+       "offset": 66,
+       "end": 88,
+       "before": "Alice smiles. {{img::alice_smile}}\n\n{{image::bob.png}}\n\nBob waves ",
+       "after": "\n\nThe end."
+      }
+     ]
+    },
+    "slots": {
+     "ok": {
+      "paragraphs": [
+       "Alice smiles.",
+       "Bob waves",
+       "The end."
+      ],
+      "sourceParagraphs": [
+       "Alice smiles. ",
+       "Bob waves ",
+       "The end."
+      ],
       "insertionOffsets": [
        36,
        90
@@ -893,6 +985,12 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "Alice smiles. {{img::alice_smile}}",
+       "{{image::bob.png}}",
+       "Bob waves <img src=\"carol.webp\">",
+       "The end."
+      ],
+      "sourceParagraphs": [
        "Alice smiles. {{img::alice_smile}}",
        "{{image::bob.png}}",
        "Bob waves <img src=\"carol.webp\">",
@@ -998,6 +1096,11 @@
        "Bob waves",
        "The end."
       ],
+      "sourceParagraphs": [
+       "Alice smiles. ",
+       "Bob waves ",
+       "The end."
+      ],
       "insertionOffsets": [
        36,
        90
@@ -1033,6 +1136,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "Intro.",
+       "{{asset::x}}",
+       "Outro."
+      ],
+      "sourceParagraphs": [
        "Intro.",
        "{{asset::x}}",
        "Outro."
@@ -1095,6 +1203,10 @@
        "Intro.",
        "Outro."
       ],
+      "sourceParagraphs": [
+       "Intro.",
+       "Outro."
+      ],
       "insertionOffsets": [
        8
       ],
@@ -1122,6 +1234,12 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "Before.",
+       "<div class=\"am-illustration-projection\" data-am-slot=\"x\"><span class=\"am-image\" data-am-slot-id=\"s\"><img class=\"am-image__media\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\"></span></div>",
+       "After one.",
+       "After two."
+      ],
+      "sourceParagraphs": [
        "Before.",
        "<div class=\"am-illustration-projection\" data-am-slot=\"x\"><span class=\"am-image\" data-am-slot-id=\"s\"><img class=\"am-image__media\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\"></span></div>",
        "After one.",
@@ -1172,6 +1290,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "Before.",
+       "After one.",
+       "After two."
+      ],
+      "sourceParagraphs": [
        "Before.",
        "After one.",
        "After two."
@@ -1222,6 +1345,12 @@
        "After one.",
        "After two."
       ],
+      "sourceParagraphs": [
+       "Before.",
+       "<div class=\"am-illustration-projection\" data-am-slot=\"x\"><span class=\"am-image\" data-am-slot-id=\"s\"><img class=\"am-image__media\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\"></span></div>",
+       "After one.",
+       "After two."
+      ],
       "insertionOffsets": [
        9,
        249,
@@ -1267,6 +1396,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "Before.",
+       "After one.",
+       "After two."
+      ],
+      "sourceParagraphs": [
        "Before.",
        "After one.",
        "After two."
@@ -1322,6 +1456,12 @@
        "After one.",
        "After two."
       ],
+      "sourceParagraphs": [
+       "Before.",
+       "<div class=\"am-illustration-projection\" data-am-slot=\"x\"><span class=\"am-image\" data-am-slot-id=\"s\"><img class=\"am-image__media\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\"></span></div>",
+       "After one.",
+       "After two."
+      ],
       "insertionOffsets": [
        9,
        249,
@@ -1371,6 +1511,11 @@
        "After one.",
        "After two."
       ],
+      "sourceParagraphs": [
+       "Before.",
+       "After one.",
+       "After two."
+      ],
       "insertionOffsets": [
        9,
        21
@@ -1406,6 +1551,12 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "Hello <span class=\"am-image\" data-am-slot-id=\"chat:1:token:alice\"><img class=\"am-image__media\" data-am-asset=\"Alice.__am__.chat.00000000-0000-4000-8000-000000000000\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\" alt=\"\"></span> world.",
+       "Next.",
+       "{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}",
+       "Last."
+      ],
+      "sourceParagraphs": [
        "Hello <span class=\"am-image\" data-am-slot-id=\"chat:1:token:alice\"><img class=\"am-image__media\" data-am-asset=\"Alice.__am__.chat.00000000-0000-4000-8000-000000000000\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\" alt=\"\"></span> world.",
        "Next.",
        "{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}",
@@ -1457,6 +1608,11 @@
      "ok": {
       "paragraphs": [
        "Hello world.",
+       "Next.",
+       "Last."
+      ],
+      "sourceParagraphs": [
+       "Hello  world.",
        "Next.",
        "Last."
       ],
@@ -1506,6 +1662,12 @@
        "{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}",
        "Last."
       ],
+      "sourceParagraphs": [
+       "Hello <span class=\"am-image\" data-am-slot-id=\"chat:1:token:alice\"><img class=\"am-image__media\" data-am-asset=\"Alice.__am__.chat.00000000-0000-4000-8000-000000000000\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\" alt=\"\"></span> world.",
+       "Next.",
+       "{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}",
+       "Last."
+      ],
       "insertionOffsets": [
        285,
        292,
@@ -1552,6 +1714,11 @@
      "ok": {
       "paragraphs": [
        "Hello world.",
+       "Next.",
+       "Last."
+      ],
+      "sourceParagraphs": [
+       "Hello  world.",
        "Next.",
        "Last."
       ],
@@ -1606,6 +1773,12 @@
        "{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}",
        "Last."
       ],
+      "sourceParagraphs": [
+       "Hello <span class=\"am-image\" data-am-slot-id=\"chat:1:token:alice\"><img class=\"am-image__media\" data-am-asset=\"Alice.__am__.chat.00000000-0000-4000-8000-000000000000\" src=\"{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}\" width=\"832\" height=\"1216\" alt=\"\"></span> world.",
+       "Next.",
+       "{{raw::Alice.__am__.chat.00000000-0000-4000-8000-000000000000}}",
+       "Last."
+      ],
       "insertionOffsets": [
        285,
        292,
@@ -1655,6 +1828,11 @@
        "Next.",
        "Last."
       ],
+      "sourceParagraphs": [
+       "Hello  world.",
+       "Next.",
+       "Last."
+      ],
       "insertionOffsets": [
        15,
        22
@@ -1692,6 +1870,11 @@
       "paragraphs": [
        "Text `{{img::code}}` here.",
        "~~~ {{img::fenced}} ~~~",
+       "Tail {{img::real}}."
+      ],
+      "sourceParagraphs": [
+       "Text `{{img::code}}` here.",
+       "~~~\n{{img::fenced}}\n~~~",
        "Tail {{img::real}}."
       ],
       "insertionOffsets": [
@@ -1753,6 +1936,11 @@
        "~~~ {{img::fenced}} ~~~",
        "Tail ."
       ],
+      "sourceParagraphs": [
+       "Text `{{img::code}}` here.",
+       "~~~\n{{img::fenced}}\n~~~",
+       "Tail ."
+      ],
       "insertionOffsets": [
        28,
        53
@@ -1796,6 +1984,11 @@
       "paragraphs": [
        "Text `{{img::code}}` here.",
        "~~~ {{img::fenced}} ~~~",
+       "Tail {{img::real}}."
+      ],
+      "sourceParagraphs": [
+       "Text `{{img::code}}` here.",
+       "~~~\n{{img::fenced}}\n~~~",
        "Tail {{img::real}}."
       ],
       "insertionOffsets": [
@@ -1855,6 +2048,11 @@
       "paragraphs": [
        "Text `{{img::code}}` here.",
        "~~~ {{img::fenced}} ~~~",
+       "Tail ."
+      ],
+      "sourceParagraphs": [
+       "Text `{{img::code}}` here.",
+       "~~~\n{{img::fenced}}\n~~~",
        "Tail ."
       ],
       "insertionOffsets": [
@@ -1907,6 +2105,11 @@
        "~~~ {{img::fenced}} ~~~",
        "Tail {{img::real}}."
       ],
+      "sourceParagraphs": [
+       "Text `{{img::code}}` here.",
+       "~~~\n{{img::fenced}}\n~~~",
+       "Tail {{img::real}}."
+      ],
       "insertionOffsets": [
        28,
        53
@@ -1966,6 +2169,11 @@
        "~~~ {{img::fenced}} ~~~",
        "Tail ."
       ],
+      "sourceParagraphs": [
+       "Text `{{img::code}}` here.",
+       "~~~\n{{img::fenced}}\n~~~",
+       "Tail ."
+      ],
       "insertionOffsets": [
        28,
        53
@@ -2004,6 +2212,10 @@
        "lots of space",
        "indented para"
       ],
+      "sourceParagraphs": [
+       "  lots   of\tspace  ",
+       "\tindented\tpara  "
+      ],
       "insertionOffsets": [
        26
       ],
@@ -2036,6 +2248,10 @@
        "lots of space",
        "indented para"
       ],
+      "sourceParagraphs": [
+       "  lots   of\tspace  ",
+       "\tindented\tpara  "
+      ],
       "insertionOffsets": [
        26
       ],
@@ -2063,6 +2279,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "앨리스가 웃었다.",
+       "\"늦었잖아!\"",
+       "밥이 한숨을 쉬었다."
+      ],
+      "sourceParagraphs": [
        "앨리스가 웃었다.",
        "\"늦었잖아!\"",
        "밥이 한숨을 쉬었다."
@@ -2104,6 +2325,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "앨리스가 웃었다.",
+       "\"늦었잖아!\"",
+       "밥이 한숨을 쉬었다."
+      ],
+      "sourceParagraphs": [
        "앨리스가 웃었다.",
        "\"늦었잖아!\"",
        "밥이 한숨을 쉬었다."
@@ -2147,6 +2373,11 @@
        "More text [IMG:bob]",
        "End [img:lower]"
       ],
+      "sourceParagraphs": [
+       "She posed. [IMG:alice_pose.png]",
+       "More text [IMG:bob]",
+       "End [img:lower]"
+      ],
       "insertionOffsets": [
        33,
        54
@@ -2184,6 +2415,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "She posed. [IMG:alice_pose.png]",
+       "More text [IMG:bob]",
+       "End [img:lower]"
+      ],
+      "sourceParagraphs": [
        "She posed. [IMG:alice_pose.png]",
        "More text [IMG:bob]",
        "End [img:lower]"
@@ -2229,6 +2465,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "She posed. [IMG:alice_pose.png]",
+       "More text [IMG:bob]",
+       "End [img:lower]"
+      ],
+      "sourceParagraphs": [
        "She posed. [IMG:alice_pose.png]",
        "More text [IMG:bob]",
        "End [img:lower]"
@@ -2310,6 +2551,11 @@
        "More text",
        "End [img:lower]"
       ],
+      "sourceParagraphs": [
+       "She posed. ",
+       "More text ",
+       "End [img:lower]"
+      ],
       "insertionOffsets": [
        33,
        54
@@ -2356,6 +2602,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "She posed. [IMG:alice_pose.png]",
+       "More text [IMG:bob]",
+       "End [img:lower]"
+      ],
+      "sourceParagraphs": [
        "She posed. [IMG:alice_pose.png]",
        "More text [IMG:bob]",
        "End [img:lower]"
@@ -2454,6 +2705,11 @@
        "More text",
        "End"
       ],
+      "sourceParagraphs": [
+       "She posed. ",
+       "More text ",
+       "End "
+      ],
       "insertionOffsets": [
        33,
        54
@@ -2489,6 +2745,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "A <span data-am-native-asset-suppression=\"1\">{{img::hidden}}</span> B",
+       "C",
+       "D"
+      ],
+      "sourceParagraphs": [
        "A <span data-am-native-asset-suppression=\"1\">{{img::hidden}}</span> B",
        "C",
        "D"
@@ -2549,6 +2810,11 @@
      "ok": {
       "paragraphs": [
        "A B",
+       "C",
+       "D"
+      ],
+      "sourceParagraphs": [
+       "A  B",
        "C",
        "D"
       ],
@@ -2597,6 +2863,11 @@
        "C",
        "D"
       ],
+      "sourceParagraphs": [
+       "A <span data-am-native-asset-suppression=\"1\">{{img::hidden}}</span> B",
+       "C",
+       "D"
+      ],
       "insertionOffsets": [
        71,
        74
@@ -2653,6 +2924,11 @@
      "ok": {
       "paragraphs": [
        "A B",
+       "C",
+       "D"
+      ],
+      "sourceParagraphs": [
+       "A  B",
        "C",
        "D"
       ],
@@ -2702,6 +2978,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "A <span data-am-native-asset-suppression=\"1\">{{img::hidden}}</span> B",
+       "C",
+       "D"
+      ],
+      "sourceParagraphs": [
        "A <span data-am-native-asset-suppression=\"1\">{{img::hidden}}</span> B",
        "C",
        "D"
@@ -2766,6 +3047,11 @@
        "C",
        "D"
       ],
+      "sourceParagraphs": [
+       "A  B",
+       "C",
+       "D"
+      ],
       "insertionOffsets": [
        71,
        74
@@ -2805,113 +3091,7 @@
        "E",
        "F <img src='g h.png'/>"
       ],
-      "insertionOffsets": [
-       14,
-       17
-      ],
-      "slots": [
-       {
-        "slotId": "illustration:msg-1:slot:0",
-        "sourceImageToken": "slot:illustration:msg-1:slot:0",
-        "index": 0,
-        "beforeText": "<img=\"dana\">",
-        "afterText": "E"
-       },
-       {
-        "slotId": "illustration:msg-1:slot:1",
-        "sourceImageToken": "slot:illustration:msg-1:slot:1",
-        "index": 1,
-        "beforeText": "E",
-        "afterText": "F <img src='g h.png'/>"
-       }
-      ]
-     }
-    },
-    "strip": {
-     "ok": "<img=\"dana\">\n\nE\n\nF <img src='g h.png'/>"
-    },
-    "stripNames": {
-     "ok": "<img=\"dana\">\n\nE\n\nF <img src='g h.png'/>"
-    },
-    "native": {
-     "ok": [
-      {
-       "sourceMarkup": "<img=\"dana\">",
-       "sourceOffset": 0,
-       "detectorName": ""
-      },
-      {
-       "sourceMarkup": "<img src='g h.png'/>",
-       "sourceOffset": 19,
-       "detectorName": ""
-      }
-     ]
-    },
-    "tokens": {
-     "ok": [
-      {
-       "full": "<img=\"dana\">",
-       "tokenName": "dana",
-       "characterName": "dana",
-       "markupType": "html_img_equals",
-       "index": 0,
-       "offset": 0,
-       "end": 12,
-       "before": "",
-       "after": "\n\nE\n\nF <img src='g h.png'/>"
-      },
-      {
-       "full": "<img src='g h.png'/>",
-       "tokenName": "g h.png",
-       "characterName": "g h",
-       "markupType": "html_img_src",
-       "index": 1,
-       "offset": 19,
-       "end": 39,
-       "before": "<img=\"dana\">\n\nE\n\nF ",
-       "after": ""
-      }
-     ]
-    },
-    "slots": {
-     "ok": {
-      "paragraphs": [
-       "E",
-       "F"
-      ],
-      "insertionOffsets": [
-       17
-      ],
-      "slots": [
-       {
-        "slotId": "illustration:msg-1:slot:0",
-        "sourceImageToken": "slot:illustration:msg-1:slot:0",
-        "index": 0,
-        "beforeText": "E",
-        "afterText": "F"
-       }
-      ]
-     }
-    }
-   }
-  },
-  {
-   "input": {
-    "name": "imgEquals/charx",
-    "messageKey": "illustration:msg-1",
-    "content": "<img=\"dana\">\n\nE\n\nF <img src='g h.png'/>",
-    "detectors": [
-     {
-      "scriptName": "img_tag",
-      "source": "\\[IMG:([^\\]]+)\\]",
-      "flags": "g"
-     }
-    ]
-   },
-   "expected": {
-    "split": {
-     "ok": {
-      "paragraphs": [
+      "sourceParagraphs": [
        "<img=\"dana\">",
        "E",
        "F <img src='g h.png'/>"
@@ -2989,6 +3169,130 @@
       "paragraphs": [
        "E",
        "F"
+      ],
+      "sourceParagraphs": [
+       "E",
+       "F "
+      ],
+      "insertionOffsets": [
+       17
+      ],
+      "slots": [
+       {
+        "slotId": "illustration:msg-1:slot:0",
+        "sourceImageToken": "slot:illustration:msg-1:slot:0",
+        "index": 0,
+        "beforeText": "E",
+        "afterText": "F"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "input": {
+    "name": "imgEquals/charx",
+    "messageKey": "illustration:msg-1",
+    "content": "<img=\"dana\">\n\nE\n\nF <img src='g h.png'/>",
+    "detectors": [
+     {
+      "scriptName": "img_tag",
+      "source": "\\[IMG:([^\\]]+)\\]",
+      "flags": "g"
+     }
+    ]
+   },
+   "expected": {
+    "split": {
+     "ok": {
+      "paragraphs": [
+       "<img=\"dana\">",
+       "E",
+       "F <img src='g h.png'/>"
+      ],
+      "sourceParagraphs": [
+       "<img=\"dana\">",
+       "E",
+       "F <img src='g h.png'/>"
+      ],
+      "insertionOffsets": [
+       14,
+       17
+      ],
+      "slots": [
+       {
+        "slotId": "illustration:msg-1:slot:0",
+        "sourceImageToken": "slot:illustration:msg-1:slot:0",
+        "index": 0,
+        "beforeText": "<img=\"dana\">",
+        "afterText": "E"
+       },
+       {
+        "slotId": "illustration:msg-1:slot:1",
+        "sourceImageToken": "slot:illustration:msg-1:slot:1",
+        "index": 1,
+        "beforeText": "E",
+        "afterText": "F <img src='g h.png'/>"
+       }
+      ]
+     }
+    },
+    "strip": {
+     "ok": "<img=\"dana\">\n\nE\n\nF <img src='g h.png'/>"
+    },
+    "stripNames": {
+     "ok": "<img=\"dana\">\n\nE\n\nF <img src='g h.png'/>"
+    },
+    "native": {
+     "ok": [
+      {
+       "sourceMarkup": "<img=\"dana\">",
+       "sourceOffset": 0,
+       "detectorName": ""
+      },
+      {
+       "sourceMarkup": "<img src='g h.png'/>",
+       "sourceOffset": 19,
+       "detectorName": ""
+      }
+     ]
+    },
+    "tokens": {
+     "ok": [
+      {
+       "full": "<img=\"dana\">",
+       "tokenName": "dana",
+       "characterName": "dana",
+       "markupType": "html_img_equals",
+       "index": 0,
+       "offset": 0,
+       "end": 12,
+       "before": "",
+       "after": "\n\nE\n\nF <img src='g h.png'/>"
+      },
+      {
+       "full": "<img src='g h.png'/>",
+       "tokenName": "g h.png",
+       "characterName": "g h",
+       "markupType": "html_img_src",
+       "index": 1,
+       "offset": 19,
+       "end": 39,
+       "before": "<img=\"dana\">\n\nE\n\nF ",
+       "after": ""
+      }
+     ]
+    },
+    "slots": {
+     "ok": {
+      "paragraphs": [
+       "E",
+       "F"
+      ],
+      "sourceParagraphs": [
+       "E",
+       "F "
       ],
       "insertionOffsets": [
        17
@@ -3032,6 +3336,11 @@
        "E",
        "F <img src='g h.png'/>"
       ],
+      "sourceParagraphs": [
+       "<img=\"dana\">",
+       "E",
+       "F <img src='g h.png'/>"
+      ],
       "insertionOffsets": [
        14,
        17
@@ -3106,6 +3415,10 @@
        "E",
        "F"
       ],
+      "sourceParagraphs": [
+       "E",
+       "F "
+      ],
       "insertionOffsets": [
        17
       ],
@@ -3133,6 +3446,11 @@
     "split": {
      "ok": {
       "paragraphs": [
+       "<img src=\"data:image/png;base64,AAAA\">",
+       "G",
+       "H"
+      ],
+      "sourceParagraphs": [
        "<img src=\"data:image/png;base64,AAAA\">",
        "G",
        "H"
@@ -3174,6 +3492,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "<img src=\"data:image/png;base64,AAAA\">",
+       "G",
+       "H"
+      ],
+      "sourceParagraphs": [
        "<img src=\"data:image/png;base64,AAAA\">",
        "G",
        "H"
@@ -3223,6 +3546,11 @@
        "G",
        "H"
       ],
+      "sourceParagraphs": [
+       "<img src=\"data:image/png;base64,AAAA\">",
+       "G",
+       "H"
+      ],
       "insertionOffsets": [
        40,
        43
@@ -3260,6 +3588,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "<img src=\"data:image/png;base64,AAAA\">",
+       "G",
+       "H"
+      ],
+      "sourceParagraphs": [
        "<img src=\"data:image/png;base64,AAAA\">",
        "G",
        "H"
@@ -3314,6 +3647,11 @@
        "G",
        "H"
       ],
+      "sourceParagraphs": [
+       "<img src=\"data:image/png;base64,AAAA\">",
+       "G",
+       "H"
+      ],
       "insertionOffsets": [
        40,
        43
@@ -3351,6 +3689,11 @@
     "slots": {
      "ok": {
       "paragraphs": [
+       "<img src=\"data:image/png;base64,AAAA\">",
+       "G",
+       "H"
+      ],
+      "sourceParagraphs": [
        "<img src=\"data:image/png;base64,AAAA\">",
        "G",
        "H"

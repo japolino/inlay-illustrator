@@ -4,7 +4,7 @@
  "analysisPresets": {
   "scene": {
    "default": {
-    "instruction": "Write Camera once per illustration and only for camera position, one validated scene or body reference, and viewing direction. Use a scene reference when uncertain. Never repeat placement, action, Interaction, pose, body state, fluid, clothing, emotion, location content, or past events.",
+    "instruction": "Choose a viewpoint, framing and Actor placement that make the visible scene and its spatial relationships clear.",
     "presentation": {
      "label": "삽화",
      "description": "장면의 흐름에 맞춰 AI가 자유롭고 다양한 연출을 적용합니다.",
@@ -14,7 +14,7 @@
    "options": [
     {
      "id": "pov",
-     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. In the persona's pose description, include only visible hand and arm actions in the current image or panel, including contact, support, or object handling. Keep these actions consistent with the first-person view; leave the description empty when no hands or arms are visible or no action needs clarification. Do not describe the persona's face, appearance, clothing, whole-body pose, or unseen body parts. Frame other present actors and their interactions clearly within a plausible field of view.",
+     "instruction": "Show the scene through the persona's eyes, maintaining their eye level, gaze direction, and viewing distance. Never switch to an external or another actor's viewpoint. Only the persona’s visible hands or arms may enter the frame; keep their face, clothing and unseen body out of view. Frame other present actors and their interactions clearly within a plausible field of view.",
      "variables": {
       "preset.camera.viewpoint": "persona_first_person",
       "preset.persona.visibility": "partial",
@@ -449,7 +449,8 @@
      "environment.condition",
      "environment.time",
      "environment.weather",
-     "orientation.facing"
+     "orientation.facing",
+     "camera.view"
     ],
     "freeTags": [
      "scene.free.location",
@@ -457,7 +458,8 @@
      "actor.free.placement"
     ],
     "naturalLanguage": [
-     "scene.text.location"
+     "scene.text.location",
+     "scene.text.camera"
     ],
     "requests": [
      {
@@ -514,6 +516,39 @@
       "projection": {
        "sizeId": 2
       }
+     },
+     {
+      "when": {
+       "option": {
+        "preset.presentation.mode": [
+         "comic_page"
+        ]
+       }
+      },
+      "remove": {
+       "closed": [
+        "camera.view"
+       ],
+       "naturalLanguage": [
+        "scene.text.camera"
+       ]
+      }
+     },
+     {
+      "when": {
+       "option": {
+        "preset.camera.viewpoint": [
+         "persona_first_person"
+        ]
+       }
+      },
+      "defaults": {
+       "option": {
+        "camera.view": [
+         "pov"
+        ]
+       }
+      }
      }
     ]
    }
@@ -542,6 +577,9 @@
      "state.body.reaction",
      "state.clothing.condition",
      "state.clothing.arrangement",
+     "state.clothing.coverage.upper",
+     "state.clothing.coverage.lower",
+     "action.clothing",
      "pose.contact_surface",
      "expression.mouth.openness",
      "effect.motion",
@@ -565,63 +603,34 @@
        "actor.outfit.nude": true
       }
      },
+     "only": {
+      "option": {
+       "state.clothing.coverage.upper": [
+        "topless"
+       ],
+       "state.clothing.coverage.lower": [
+        "bottomless"
+       ]
+      }
+     },
      "remove": {
       "modifier": [
        "state.clothing.condition",
-       "state.clothing.arrangement"
+       "state.clothing.arrangement",
+       "action.clothing"
       ],
       "continuity": {
        "modifier": [
         "state.clothing.condition",
-        "state.clothing.arrangement"
+        "state.clothing.arrangement",
+        "state.clothing.coverage.upper",
+        "state.clothing.coverage.lower",
+        "action.clothing"
        ]
       }
      }
     }
    ]
-  },
-  "camera": {
-   "modifiers": {
-    "closed": [
-     "camera.view"
-    ],
-    "freeTags": [],
-    "naturalLanguage": [
-     "scene.text.camera"
-    ],
-    "requests": [
-     {
-      "when": {
-       "option": {
-        "preset.presentation.mode": [
-         "comic_page"
-        ]
-       }
-      },
-      "remove": {
-       "closed": [
-        "camera.view"
-       ]
-      }
-     },
-     {
-      "when": {
-       "option": {
-        "preset.camera.viewpoint": [
-         "persona_first_person"
-        ]
-       }
-      },
-      "defaults": {
-       "option": {
-        "camera.view": [
-         "pov"
-        ]
-       }
-      }
-     }
-    ]
-   }
   }
  },
  "modifierLibrary": {
@@ -656,7 +665,7 @@
      "actor"
     ],
     "order": 101,
-    "instruction": "Return tags identifying visible objects held or directly used by this Actor occurrence and their distinguishing appearance. Do not repeat worn clothing, accessories, or items already represented by outfit data. Put grip, contact, support, and manner of use in poseInstruction; do not repeat scene.free.object background objects."
+    "instruction": "Return tags identifying visible objects held or directly used by this Actor occurrence and their distinguishing appearance. Do not repeat worn clothing, accessories, or items already represented by outfit data. Do not repeat scene.free.object background objects."
    }
   ],
   "naturalLanguage": [
@@ -699,7 +708,7 @@
      "global"
     ],
     "order": 110,
-    "instruction": "Return camera position, an unambiguous validated scene or body reference, and viewing direction. When referring to characters, use brief visual or spatial descriptions consistent with their established appearance and placement, never names, aliases, or Actor IDs."
+    "instruction": "Describe the camera position, one validated scene or body reference, and viewing direction once per illustration. Use a scene reference when uncertain. Omit action, placement and other scene content. When referring to characters, use brief visual or spatial descriptions consistent with their established appearance and placement, never names, aliases, or Actor IDs."
    }
   ],
   "closed": [
@@ -2067,6 +2076,60 @@
         "partially undressed"
        ]
       ]
+     },
+     {
+      "id": "strap_slip",
+      "prompt": [
+       [
+        1,
+        "strap slip"
+       ]
+      ],
+      "attributes": {
+       "body_part": "top"
+      }
+     },
+     {
+      "id": "clothing_aside",
+      "prompt": [
+       [
+        1,
+        "clothing aside"
+       ]
+      ]
+     },
+     {
+      "id": "clothes_down",
+      "prompt": [
+       [
+        1,
+        "clothes down"
+       ]
+      ]
+     },
+     {
+      "id": "skirt_around_one_leg",
+      "prompt": [
+       [
+        1,
+        "skirt around one leg"
+       ]
+      ],
+      "attributes": {
+       "body_part": "legs"
+      }
+     },
+     {
+      "id": "skirt_around_ankles",
+      "prompt": [
+       [
+        1,
+        "skirt around ankles"
+       ]
+      ],
+      "attributes": {
+       "body_part": "feet"
+      }
      }
     ],
     "rules": [
@@ -2079,6 +2142,144 @@
       "exclude": {
        "modifier": [
         "state.clothing.arrangement"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "state.clothing.coverage.upper",
+    "subjects": [
+     "actor"
+    ],
+    "order": 40,
+    "select": {
+     "by": "ai",
+     "max": null
+    },
+    "optionAttributes": {
+     "body_part": "top"
+    },
+    "options": [
+     {
+      "id": "topless",
+      "prompt": [
+       [
+        1,
+        "topless"
+       ]
+      ],
+      "attributes": {
+       "body_part": "top"
+      }
+     }
+    ],
+    "rules": [
+     {
+      "when": {
+       "actor": {
+        "humanlike": false
+       }
+      },
+      "exclude": {
+       "modifier": [
+        "state.clothing.coverage.upper"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "state.clothing.coverage.lower",
+    "subjects": [
+     "actor"
+    ],
+    "order": 40,
+    "select": {
+     "by": "ai",
+     "max": null
+    },
+    "options": [
+     {
+      "id": "bottomless",
+      "prompt": [
+       [
+        1,
+        "bottomless"
+       ]
+      ],
+      "attributes": {
+       "body_part": "bottom"
+      }
+     }
+    ],
+    "rules": [
+     {
+      "when": {
+       "actor": {
+        "humanlike": false
+       }
+      },
+      "exclude": {
+       "modifier": [
+        "state.clothing.coverage.lower"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "action.clothing",
+    "subjects": [
+     "actor"
+    ],
+    "order": 40,
+    "select": {
+     "by": "ai",
+     "max": null
+    },
+    "options": [
+     {
+      "id": "clothes_lift",
+      "prompt": [
+       [
+        1,
+        "clothes lift"
+       ]
+      ]
+     },
+     {
+      "id": "clothes_pull",
+      "prompt": [
+       [
+        1,
+        "clothes pull"
+       ]
+      ]
+     },
+     {
+      "id": "skirt_pull",
+      "prompt": [
+       [
+        1,
+        "skirt pull"
+       ]
+      ],
+      "attributes": {
+       "body_part": "bottom"
+      }
+     }
+    ],
+    "rules": [
+     {
+      "when": {
+       "actor": {
+        "humanlike": false
+       }
+      },
+      "exclude": {
+       "modifier": [
+        "action.clothing"
        ]
       }
      }
@@ -2754,6 +2955,68 @@
  "catalogMetadata": {
   "objectTagGroups": [
    "pose.contact_surface"
+  ],
+  "selectionRules": [
+   {
+    "when": "any",
+    "from": [
+     {
+      "prompt": "completely nude"
+     }
+    ],
+    "action": "remove",
+    "to": [
+     {
+      "group": "state.clothing.coverage.upper",
+      "options": [
+       "topless"
+      ]
+     },
+     {
+      "group": "state.clothing.coverage.lower",
+      "options": [
+       "bottomless"
+      ]
+     }
+    ]
+   },
+   {
+    "when": "all",
+    "from": [
+     {
+      "group": "state.clothing.coverage.upper",
+      "options": [
+       "topless"
+      ]
+     }
+    ],
+    "action": "remove",
+    "to": [
+     {
+      "output": "outfit.top.*"
+     }
+    ]
+   },
+   {
+    "when": "all",
+    "from": [
+     {
+      "group": "state.clothing.coverage.lower",
+      "options": [
+       "bottomless"
+      ]
+     }
+    ],
+    "action": "remove",
+    "to": [
+     {
+      "output": "outfit.bottom.*"
+     },
+     {
+      "output": "outfit.legs.*"
+     }
+    ]
+   }
   ]
  }
 }

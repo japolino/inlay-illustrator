@@ -406,7 +406,7 @@ export async function composeV5Images(input: ComposeV5ImagesInput): Promise<Comp
       );
     },
   };
-  const executor = createGenerationBatchExecutor(dispatcher, sessions, { prepare: async () => undefined });
+  const executor = createGenerationBatchExecutor(dispatcher, sessions, { prepare: async () => undefined }, undefined, undefined);
   const plans: V5PromptPlan[] = [];
   const preparedAnalysis = input.preparedAnalysis;
   const orchestrator = createV5Orchestrator(
@@ -427,6 +427,7 @@ export async function composeV5Images(input: ComposeV5ImagesInput): Promise<Comp
   const userOnEvent = input.run.onEvent;
   const result = (await orchestrator.run({
     ...input.run,
+    ...(input.run.skipSlotNumbers?.length ? { resume: { handledSlots: input.run.skipSlotNumbers } } : {}),
     applyV5Continuity: async (state: V5ContinuityState) => {
       continuity = state;
     },

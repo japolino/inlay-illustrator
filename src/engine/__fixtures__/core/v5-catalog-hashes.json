@@ -1,23 +1,23 @@
 {
  "compilerVersion": "novelai-v5-catalog-v3",
  "bundled": {
-  "source": "fnv1a64-c17c44a26bdd0559",
-  "semantic": "fnv1a64-25286bc853727f47",
-  "analyzer": "fnv1a64-19e6fcb0d0a50701",
-  "rules": "fnv1a64-021872b0513c121d",
-  "prompts": "fnv1a64-3338fab51901b600",
+  "source": "fnv1a64-9524868385b5f176",
+  "semantic": "fnv1a64-08ac57bbd77a89d4",
+  "analyzer": "fnv1a64-864e08afda7299ac",
+  "rules": "fnv1a64-18a00127ee76b4ab",
+  "prompts": "fnv1a64-3a57c4b692f53d57",
   "weights": "fnv1a64-812627a152e7472a",
-  "continuity": "fnv1a64-0701d15417ff9a9d"
+  "continuity": "fnv1a64-d30bca51d4a2424a"
  },
  "defaultPreset": {
-  "source": "fnv1a64-5a8af409ef8809fd",
-  "semantic": "fnv1a64-554a124a78533747",
-  "analyzer": "fnv1a64-19e6fcb0d0a50701",
-  "rules": "fnv1a64-021872b0513c121d",
-  "prompts": "fnv1a64-e6857591c1e312b8",
+  "source": "fnv1a64-b06f57e06875f2f2",
+  "semantic": "fnv1a64-f55492f17e8361d4",
+  "analyzer": "fnv1a64-864e08afda7299ac",
+  "rules": "fnv1a64-18a00127ee76b4ab",
+  "prompts": "fnv1a64-30e38ac64cdf6567",
   "weights": "fnv1a64-812627a152e7472a",
-  "continuity": "fnv1a64-0701d15417ff9a9d"
+  "continuity": "fnv1a64-d30bca51d4a2424a"
  },
- "bundledFingerprint": "v5.fnv1a64-c5d1021919f4bedd",
- "defaultPresetFingerprint": "v5.fnv1a64-012361ced34fd132"
+ "bundledFingerprint": "v5.fnv1a64-dbe2a5613eb8d035",
+ "defaultPresetFingerprint": "v5.fnv1a64-920c459feb197843"
 }

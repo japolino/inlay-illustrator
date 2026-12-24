@@ -58,6 +58,12 @@ describe("v5 directing modes", () => {
 
 const requestVariants = Object.keys(misc.index as Record<string, string>);
 describe("v5 analyzer request", () => {
+  test("preferred slots steer generation and leave a revision untouched", () => {
+    const build = buildV5AnalyzerRequest({ runtime, context: { ...context, preferredSlotNumbers: [1] } });
+    expect(JSON.stringify(buildV5AnalyzerMessages(build).messages)).toContain("slot_number positions: [1]");
+    expect(JSON.stringify(buildV5AnalyzerMessages(build, { revisionDirection: "focus on the hands" }).messages))
+      .not.toContain("slot_placement_instruction");
+  });
   for (const name of requestVariants) {
     test(`request: ${name}`, async () => {
       const f = await Bun.file(fixtures + (misc.index as Record<string, string>)[name]).json();
@@ -66,7 +72,7 @@ describe("v5 analyzer request", () => {
       expect(plain(userDirections)).toEqual(f.userDirections);
       const build = buildV5AnalyzerRequest({ runtime, context: ctxWith(v.contextPatch), continuitySnapshot: v.continuitySnapshot ?? null, config: v.config, userDirections, revisionDirection: v.revisionDirection });
       const messages = buildV5AnalyzerMessages(build, { revisionDirection: v.revisionDirection, revisionPromptChannels: v.revisionPromptChannels });
-      expect(build.argonContract).toBe(false);
+      expect(build.preferredSlotNumbers).toBeUndefined();
       expect(build.splitStage).toBeUndefined();
       expect(build.request.systemInstruction).toBe(f.systemInstruction);
       expect(plain(build.request.enabledModifierRefs)).toEqual(f.enabledModifierRefs);
@@ -175,7 +181,7 @@ describe("v5 analyzer run (c0e) with a fake LLM client", () => {
 
       // The standalone request builder reproduces exactly what c0e sent.
       const build = buildV5AnalyzerRequest({ runtime, context: input.context, continuitySnapshot: input.continuitySnapshot, config: input.config, userDirections: input.userDirections, splitStage: input.splitStage, revisionDirection: input.revisionDirection });
-      expect(build.argonContract).toBe(rc.config === argonConfig && rc.splitStage !== "initial");
+      expect(build.preferredSlotNumbers).toBeUndefined();
       const messages = buildV5AnalyzerMessages(build, { revisionDirection: input.revisionDirection, revisionPromptChannels: input.revisionPromptChannels });
       expect({ messages: hash(messages.messages), schema: hash(build.structuredOutputSchema), cachePartition: hash(messages.cachePartition) }).toEqual(expected.sent[0].hashes);
     });

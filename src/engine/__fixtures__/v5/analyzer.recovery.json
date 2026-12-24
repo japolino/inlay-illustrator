@@ -1276,10 +1276,10 @@
        "message": "Omitted a modifier whose Definition is not Analyzer-selectable."
       },
       {
-       "code": "unknown-modifier-definition",
+       "code": "unknown-modifier-option-omitted",
        "impact": "degraded",
-       "path": "$.illustrations[0].actor_detail[0].modifiers[1].id",
-       "message": "Omitted a modifier whose Definition is not Analyzer-selectable."
+       "path": "$.illustrations[0].actor_detail[0].modifiers[1].options[0]",
+       "message": "Omitted an unknown option from 'state.clothing.coverage.lower'."
       },
       {
        "code": "unknown-modifier-definition",
@@ -1622,7 +1622,7 @@
        }
       ],
       "freeTags": [],
-      "instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "comicPageInstruction": "",
       "comicPageModifiers": [],
       "comicPanels": [],
@@ -1724,12 +1724,6 @@
        "impact": "degraded",
        "path": "$.illustrations[0].frame_placement.sizeId",
        "message": "Omitted an unavailable Analyzer sizeId; the Free Scene compiler will use its local size resolver."
-      },
-      {
-       "code": "instruction-truncated",
-       "impact": "degraded",
-       "path": "$.illustrations[0].frame_placement.instruction",
-       "message": "Truncated an instruction to the channel limit of 100 characters."
       },
       {
        "code": "scene-rating-defaulted",
@@ -1860,7 +1854,7 @@
        }
       ],
       "freeTags": [],
-      "instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "comicPageInstruction": "",
       "comicPageModifiers": [],
       "comicPanels": [],
@@ -1962,12 +1956,6 @@
        "impact": "degraded",
        "path": "$.illustrations[0].frame_placement.sizeId",
        "message": "Omitted an unavailable Analyzer sizeId; the Free Scene compiler will use its local size resolver."
-      },
-      {
-       "code": "instruction-truncated",
-       "impact": "degraded",
-       "path": "$.illustrations[0].frame_placement.instruction",
-       "message": "Truncated an instruction to the channel limit of 100 characters."
       },
       {
        "code": "scene-rating-defaulted",

@@ -161,6 +161,7 @@ export function ZoomApp({ target, onClose, doc }: ZoomAppProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const { session: current, locked: isLocked } = latest.current;
+      if (event.composedPath().some(node => (node as Element).hasAttribute?.("data-ii-scene-layout"))) return;
       if (isLocked || isEditableTarget(event.target)) return;
       const map: Record<string, () => void> = {
         ArrowLeft: () => current.stepItem(-1),
@@ -282,6 +283,11 @@ export function ZoomApp({ target, onClose, doc }: ZoomAppProps) {
       onStep={session.stepItem}
       compact={mobile}
       board={board}
+      layout={details?.sceneLayout && !aiOpen && !editing ? {
+        key: details.entryId, scene: session.editedSceneLayout ?? details.sceneLayout, available: !!details.sceneLayoutAvailable,
+        edited: !!session.editedSceneLayout, onEdit: session.setSceneLayoutEdit,
+        reuse: session.reuseSceneLayout, onReuse: session.setReuseSceneLayout,
+      } : undefined}
       bottomInset={mobile ? 88 : 0}
       onTap={mobile ? () => (panel !== "closed" ? setPanel("closed") : setChrome(!chrome)) : undefined}
     />

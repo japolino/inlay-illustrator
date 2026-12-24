@@ -971,6 +971,129 @@
           "partially undressed"
          ]
         ]
+       },
+       {
+        "id": "strap_slip",
+        "prompt": [
+         [
+          1,
+          "strap slip"
+         ]
+        ],
+        "attributes": {
+         "body_part": "top"
+        }
+       },
+       {
+        "id": "clothing_aside",
+        "prompt": [
+         [
+          1,
+          "clothing aside"
+         ]
+        ]
+       },
+       {
+        "id": "clothes_down",
+        "prompt": [
+         [
+          1,
+          "clothes down"
+         ]
+        ]
+       },
+       {
+        "id": "skirt_around_one_leg",
+        "prompt": [
+         [
+          1,
+          "skirt around one leg"
+         ]
+        ],
+        "attributes": {
+         "body_part": "legs"
+        }
+       },
+       {
+        "id": "skirt_around_ankles",
+        "prompt": [
+         [
+          1,
+          "skirt around ankles"
+         ]
+        ],
+        "attributes": {
+         "body_part": "feet"
+        }
+       }
+      ]
+     },
+     {
+      "id": "state.clothing.coverage.upper",
+      "optionAttributes": {
+       "body_part": "top"
+      },
+      "options": [
+       {
+        "id": "topless",
+        "prompt": [
+         [
+          1,
+          "topless"
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "state.clothing.coverage.lower",
+      "options": [
+       {
+        "id": "bottomless",
+        "prompt": [
+         [
+          1,
+          "bottomless"
+         ]
+        ],
+        "attributes": {
+         "body_part": "bottom"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action.clothing",
+      "options": [
+       {
+        "id": "clothes_lift",
+        "prompt": [
+         [
+          1,
+          "clothes lift"
+         ]
+        ]
+       },
+       {
+        "id": "clothes_pull",
+        "prompt": [
+         [
+          1,
+          "clothes pull"
+         ]
+        ]
+       },
+       {
+        "id": "skirt_pull",
+        "prompt": [
+         [
+          1,
+          "skirt pull"
+         ]
+        ],
+        "attributes": {
+         "body_part": "bottom"
+        }
        }
       ]
      },
@@ -1089,7 +1212,72 @@
      "selected": "default",
      "items": {}
     }
-   }
+   },
+   "rules": [
+    {
+     "id": "outfit.nude.coverage",
+     "when": "any",
+     "from": [
+      {
+       "prompt": "completely nude"
+      }
+     ],
+     "action": "remove",
+     "to": [
+      {
+       "group": "state.clothing.coverage.upper",
+       "options": [
+        "topless"
+       ]
+      },
+      {
+       "group": "state.clothing.coverage.lower",
+       "options": [
+        "bottomless"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "outfit.topless",
+     "when": "all",
+     "from": [
+      {
+       "group": "state.clothing.coverage.upper",
+       "options": [
+        "topless"
+       ]
+      }
+     ],
+     "action": "remove",
+     "to": [
+      {
+       "output": "outfit.top.*"
+      }
+     ]
+    },
+    {
+     "id": "outfit.bottomless",
+     "when": "all",
+     "from": [
+      {
+       "group": "state.clothing.coverage.lower",
+       "options": [
+        "bottomless"
+       ]
+      }
+     ],
+     "action": "remove",
+     "to": [
+      {
+       "output": "outfit.bottom.*"
+      },
+      {
+       "output": "outfit.legs.*"
+      }
+     ]
+    }
+   ]
   }
  }
 }

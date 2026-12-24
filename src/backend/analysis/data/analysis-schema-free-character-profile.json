@@ -8,8 +8,8 @@
     "defaultOutfit"
   ],
   "designInstruction": "Design one complete, persistent visual identity from the scene context for consistent later depiction. Use only anatomy, structure, material, silhouette, surface, color, and persistent features applicable to this entity, without imposing human traits.\n\nCover the body plan and silhouette; scale and proportions; material, surface, and palette; head, face, and sensory structure; limbs, appendages, and locomotion; distinctive identity features; and persistent energy or mechanical effects. Develop each applicable area with concrete, repeatable visual detail. If a broad type or species alone does not sufficiently define the appearance, complete the distinguishing details.\n\nFor humanlike forms, creatively complete unspecified appearance from context rather than merely extracting observed facts. Prioritize features that help distinguish the identity.",
-  "designScope": "Apply designInstruction only to persistent body appearance. Form naming directions embedded in that custom instruction do not govern formLabel; follow the fixed formLabel contract instead. Clothing or outfit directions embedded in that custom instruction do not govern defaultOutfit; follow the fixed defaultOutfit contract instead. Output format, group placement, and field ownership follow the fixed basePromptGroups contract, independently of custom design instructions.",
-  "formLabel": "Use a concise English label containing 2-4 distinguishing persistent traits (form/transformation, species, body structure, hair or eye traits). The label alone will identify the form during later scene selection. Prefer traits that distinguish this owner's forms; include a gender change when relevant. Never use generic or numbered labels such as Default or Form 2, clothing, pose, expression, camera, lighting, or style. Summarize the completed persistent visual design in this profile. These form naming requirements apply independently of custom design instructions and take precedence over conflicting naming directions within them.",
+  "designScope": "designInstruction governs persistent body design only. formLabel, defaultOutfit and basePromptGroups retain their fixed naming, wearable and output rules even if custom instructions conflict.",
+  "formLabel": "Write a concise English label identifying this form in later selection. Use 2-4 distinguishing persistent traits of transformation, species, body, hair or eyes; distinguish the owner's forms and include relevant gender changes. Summarize the completed design. Exclude generic or numbered labels, clothing, pose, expression, camera, lighting and style. These rules override custom naming directions.",
   "humanlike": "true only when ordinary human pose body-crop and wearable grammar applies directly to this form; decide by body plan rather than species",
   "basePromptGroups": {
     "keys": [
@@ -31,17 +31,16 @@
     ],
     "values": "arrays of normalized English visual prompt tags",
     "ownership": "persistent body identity construction and signature effects only",
-    "outputInstruction": "Write arrays of normalized English visual prompt tags in the declared groups. Place each visual fact once in its most specific group, without synonymous or broader duplicate tags. For humanlike forms, follow the declared humanlikeConvention group meanings, cardinalities, and allowed values; preserve all valid creation tags for nonhuman forms within the declared field ownership. Omit inapplicable groups. Keep subject or cast counts, sex or gender focus, composition, and outfit details out of the body groups; sex belongs to generated_actor_proposals[].sex. Exclude pose, expression, camera, background, lighting, temporary motion, and temporary effects from the persistent profile. These output-format, group-placement, and field-ownership rules take precedence over conflicting structural directions in custom design instructions.",
+    "outputInstruction": "Write persistent identity traits from the profile design as normalized English visual tags once, in the most specific applicable group. Follow humanlikeConvention (group hints, counts and choices) only for humanlike forms; preserve all valid nonhuman traits within group ownership. Omit inapplicable groups, redundant tags, cast counts, gender focus, composition, clothing, pose, expression, camera, background, lighting, temporary motion and effects. Record sex in generated_actor_proposals[].sex. These field rules override custom design instructions.",
     "characterTag": "For identity.character_tag only, you may use model knowledge to return at most one known existing Danbooru character tag when the designated evidence or scene context clearly identifies that character. Preserve an explicit metadata character tag when applicable. Omit the tag when uncertain, ambiguous, or newly invented. Never fabricate a tag by translating a name, substitute a merely similar character or the character being cosplayed, or return a standalone copyright, artist, or style tag. This permission does not authorize inferring unobserved appearance, clothing, gender, or form differences during evidence analysis; a character tag alone is not physical appearance evidence.",
     "humanlikeConvention": {
       "groups": {
         "hair.color": {
-          "meaning": "Return only persistent hair color and multicolor structure.",
-          "selection": "up_to_3_nonredundant_tags"
+          "hint": "Includes multicolor patterns.",
+          "selection": "up to 3"
         },
         "hair.length": {
-          "meaning": "Return only one identifiable representative hair-length Danbooru tag.",
-          "selection": "single_nonredundant_tag",
+          "selection": "1",
           "allowedValues": [
             "bald",
             "very short hair",
@@ -53,36 +52,31 @@
           ]
         },
         "hair.style": {
-          "meaning": "Return only persistent hairstyles; exclude temporary states caused by wetness, wind, or hand movements.",
-          "selection": "up_to_4_nonredundant_tags"
+          "selection": "up to 4"
         },
         "head.other": {
-          "meaning": "Return only fixed head traits other than hair and eyes. Include horns, animal ears, pointy ears, antennae, and facial markings; exclude hats, glasses, and hair ornaments.",
-          "selection": "up_to_4_nonredundant_tags"
+          "hint": "Head anatomy and facial markings, including horns and ears.",
+          "selection": "up to 4"
         },
         "eyes.color": {
-          "meaning": "Return only eye color. Put heterochromia in eyes.structure.",
-          "selection": "up_to_2_nonredundant_tags"
+          "selection": "up to 2"
         },
         "eyes.structure": {
-          "meaning": "Return only persistent iris, pupil, and eye-count traits; exclude expressive eye states.",
-          "selection": "up_to_2_nonredundant_tags"
+          "hint": "Iris, pupils, eye count and heterochromia.",
+          "selection": "up to 2"
         },
         "body.skin": {
-          "meaning": "Return only persistent skin color; exclude lighting, blushing, and stains.",
-          "selection": "up_to_2_nonredundant_tags"
+          "hint": "Skin color only.",
+          "selection": "up to 2"
         },
         "body.build": {
-          "meaning": "Return the corresponding Danbooru tag only when overall body build is clear.",
-          "selection": "up_to_2_nonredundant_tags"
+          "selection": "up to 2"
         },
         "body.proportions": {
-          "meaning": "Return only Danbooru tags for clear, persistent body proportions.",
-          "selection": "up_to_3_nonredundant_tags"
+          "selection": "up to 3"
         },
         "body.breast_size": {
-          "meaning": "Select only one when the breasts are visible and their size can be clearly determined.",
-          "selection": "single_nonredundant_tag",
+          "selection": "1",
           "allowedValues": [
             "small breasts",
             "medium breasts",
@@ -92,20 +86,19 @@
           ]
         },
         "body.breast_other": {
-          "meaning": "Return only directly supported, persistent breast or chest traits other than size. Exclude clothing, pose, actions and temporary states. Do not infer hidden anatomy. Use body.breast_size for size and marks.distinctive for marks.",
-          "selection": "up_to_4_nonredundant_tags"
+          "hint": "Chest traits other than size or markings.",
+          "selection": "up to 4"
         },
         "marks.distinctive": {
-          "meaning": "Return persistent moles, freckles, scars, tattoos, and birthmarks on body parts other than the head.",
-          "selection": "up_to_4_nonredundant_tags"
+          "hint": "Body markings outside the head.",
+          "selection": "up to 4"
         },
         "nonhuman.features": {
-          "meaning": "Return only persistent nonhuman body structures outside the head, such as wings and tails.",
-          "selection": "up_to_4_nonredundant_tags"
+          "hint": "Nonhuman anatomy outside the head.",
+          "selection": "up to 4"
         },
         "custom": {
-          "meaning": "Return only persistent distinctive humanlike appearance that belongs to no other specific group.",
-          "selection": "nonredundant_tags_only_when_no_specific_group_applies"
+          "selection": "only when no specific group applies"
         }
       },
       "sexOwner": "generated_actor_proposals[].sex"
@@ -132,7 +125,7 @@
       "name"
     ],
     "ownership": "initial worn items of this generated identity only",
-    "nameInstruction": "Write a concise English noun phrase naming the specific outfit type or main garment combination plus 2-3 distinguishing visual features. Aim for 4-8 words, but use fewer when information is limited; never invent details to meet this target. Prefer identifying colors or color combinations, materials or patterns, silhouette or length, and distinctive trim or layering. Select the most useful features rather than listing every item, and make clear which garment each modifier describes. Every named feature must agree with the outfit parts. Avoid vague praise such as Beautiful, Elegant, or Special, generic or numbered names such as Default Outfit or Outfit 2, character names, body traits, pose, expression, camera, and lighting. When no wearables apply, use a brief accurate label without inventing clothing or padding the name. Examples only when supported: Navy Sailor Uniform with Red Ribbon; White Lace Off-Shoulder Midi Dress; Cream Cable-Knit Sweater and Denim Shorts; Black Plate Armor with Gold Trim. Name the completed outfit design, including only details actually specified in its parts. Distinguish genuinely different outfits within the same form, but reuse an existing matching outfit's name and reference instead of renaming it. Wetness, stains, damage, or partial undressing alone must not create a new outfit name. These naming requirements apply independently of custom design instructions and take precedence over conflicting naming directions within them.",
-    "detailInstruction": "Construct one reusable baseline outfit for this character when wearables apply. Preserve explicitly established clothing and choose unspecified items to suit the character, form, and scene context. Complete its wearable parts according to response_contract.outfit_design_contract.instruction, within that contract scope. Keep temporary wetness, stains, damage, and partial undressing separate from the baseline. Do not invent clothing when wearables do not apply. This initial outfit belongs to character creation and is independent of the additional-outfit creation toggle and creation criteria. Custom character design instructions do not replace these outfit requirements. Name the completed outfit according to nameInstruction."
+    "nameInstruction": "Name the completed outfit in a concise English noun phrase, usually 4-8 words. Use the main garment or combination and 2-3 identifying features grounded in its parts, such as color, material, pattern, cut or trim. Bind features to garments. With limited evidence use fewer words; with no wearables use a brief accurate label. Exclude generic or numbered labels, praise, character names, anatomy, pose, expression, camera and lighting. Example: Navy Sailor Uniform with Red Ribbon. Reuse a matching outfit's name and reference. Wetness, stains, damage or partial undressing alone do not justify a new name. These rules override custom naming directions.",
+    "detailInstruction": "Create one reusable baseline outfit when wearables apply. Preserve established garments; complete unspecified items for this character, form and scene under outfit_design_contract. Keep temporary wetness, stains, damage and partial undressing separate. When wearables do not apply, invent none. Initial outfits are independent of additional-outfit eligibility and custom character design instructions. Follow nameInstruction."
   }
 }

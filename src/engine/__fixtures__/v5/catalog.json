@@ -1,21 +1,21 @@
 {
  "defaultCatalog": {
   "hashes": {
-   "source": "fnv1a64-c17c44a26bdd0559",
-   "semantic": "fnv1a64-25286bc853727f47",
-   "analyzer": "fnv1a64-19e6fcb0d0a50701",
-   "rules": "fnv1a64-021872b0513c121d",
-   "prompts": "fnv1a64-3338fab51901b600",
+   "source": "fnv1a64-9524868385b5f176",
+   "semantic": "fnv1a64-08ac57bbd77a89d4",
+   "analyzer": "fnv1a64-864e08afda7299ac",
+   "rules": "fnv1a64-18a00127ee76b4ab",
+   "prompts": "fnv1a64-3a57c4b692f53d57",
    "weights": "fnv1a64-812627a152e7472a",
-   "continuity": "fnv1a64-0701d15417ff9a9d"
+   "continuity": "fnv1a64-d30bca51d4a2424a"
   },
   "stats": {
-   "definitions": 28,
-   "options": 133,
-   "sourceRules": 12,
-   "compiledRules": 12
+   "definitions": 31,
+   "options": 143,
+   "sourceRules": 15,
+   "compiledRules": 15
   },
-  "fingerprint": "v5.fnv1a64-c5d1021919f4bedd",
+  "fingerprint": "v5.fnv1a64-dbe2a5613eb8d035",
   "compilerVersion": "novelai-v5-catalog-v3",
   "sizes": {
    "__map__": [
@@ -407,7 +407,7 @@
     ]
    ]
   },
-  "promptEntryCount": 147
+  "promptEntryCount": 157
  },
  "diagnostics": {
   "not-an-object": {
@@ -680,21 +680,21 @@
  "modified": {
   "weight-change": {
    "hashes": {
-    "source": "fnv1a64-50b154162ac6db17",
-    "semantic": "fnv1a64-d6d2010f85113e9b",
-    "analyzer": "fnv1a64-19e6fcb0d0a50701",
-    "rules": "fnv1a64-021872b0513c121d",
-    "prompts": "fnv1a64-e26c51116ea3298c",
+    "source": "fnv1a64-65db5e60766a9580",
+    "semantic": "fnv1a64-381ec2030450c04b",
+    "analyzer": "fnv1a64-372e7660ab48e8c7",
+    "rules": "fnv1a64-43e43ee60e5026f8",
+    "prompts": "fnv1a64-c73fb24c1933018b",
     "weights": "fnv1a64-812627a152e7472a",
-    "continuity": "fnv1a64-0701d15417ff9a9d"
+    "continuity": "fnv1a64-d30bca51d4a2424a"
    },
    "stats": {
-    "definitions": 28,
-    "options": 133,
-    "sourceRules": 12,
-    "compiledRules": 12
+    "definitions": 31,
+    "options": 143,
+    "sourceRules": 15,
+    "compiledRules": 15
    },
-   "fingerprint": "v5.fnv1a64-954d363efc265742",
+   "fingerprint": "v5.fnv1a64-8e929ca83c09fa28",
    "diagnostics": [],
    "sample": {
     "id": "environment.time",
@@ -817,21 +817,21 @@
   },
   "new-option": {
    "hashes": {
-    "source": "fnv1a64-2f687c48b86eae7e",
-    "semantic": "fnv1a64-9398d955f4ddcab2",
-    "analyzer": "fnv1a64-44770cfcc984acbe",
-    "rules": "fnv1a64-021872b0513c121d",
-    "prompts": "fnv1a64-4ef9c2e2d964eb66",
+    "source": "fnv1a64-661c688a9dd61cd9",
+    "semantic": "fnv1a64-593e4d6dc5ce17aa",
+    "analyzer": "fnv1a64-e941199cc37d7820",
+    "rules": "fnv1a64-43e43ee60e5026f8",
+    "prompts": "fnv1a64-3383d21db2117209",
     "weights": "fnv1a64-812627a152e7472a",
-    "continuity": "fnv1a64-74ec1c057e3861a9"
+    "continuity": "fnv1a64-d25d9124acabb31e"
    },
    "stats": {
-    "definitions": 28,
-    "options": 134,
-    "sourceRules": 12,
-    "compiledRules": 12
+    "definitions": 31,
+    "options": 144,
+    "sourceRules": 15,
+    "compiledRules": 15
    },
-   "fingerprint": "v5.fnv1a64-c34301b4130dda49",
+   "fingerprint": "v5.fnv1a64-6b16d7aad091f86b",
    "diagnostics": [],
    "sample": {
     "id": "environment.weather",
@@ -979,21 +979,21 @@
   },
   "new-interaction": {
    "hashes": {
-    "source": "fnv1a64-c111740878c0bc32",
-    "semantic": "fnv1a64-55dfe87361cccde5",
-    "analyzer": "fnv1a64-e379c35820b2d79e",
-    "rules": "fnv1a64-021872b0513c121d",
-    "prompts": "fnv1a64-c176cf27b8bcfe55",
+    "source": "fnv1a64-0ebdd26b86417c95",
+    "semantic": "fnv1a64-5beb0d05ececebed",
+    "analyzer": "fnv1a64-421a122b0dbd97e8",
+    "rules": "fnv1a64-43e43ee60e5026f8",
+    "prompts": "fnv1a64-6873dde2bad52dc2",
     "weights": "fnv1a64-812627a152e7472a",
-    "continuity": "fnv1a64-0701d15417ff9a9d"
+    "continuity": "fnv1a64-d30bca51d4a2424a"
    },
    "stats": {
-    "definitions": 28,
-    "options": 133,
-    "sourceRules": 12,
-    "compiledRules": 12
+    "definitions": 31,
+    "options": 143,
+    "sourceRules": 15,
+    "compiledRules": 15
    },
-   "fingerprint": "v5.fnv1a64-b671e6ddac648837",
+   "fingerprint": "v5.fnv1a64-e1d4c06a20f32f56",
    "diagnostics": [],
    "sample": {
     "id": "high_five",
@@ -1136,21 +1136,21 @@
     "valid": true,
     "diagnostics": [],
     "hashes": {
-     "source": "fnv1a64-5a8af409ef8809fd",
-     "semantic": "fnv1a64-554a124a78533747",
-     "analyzer": "fnv1a64-19e6fcb0d0a50701",
-     "rules": "fnv1a64-021872b0513c121d",
-     "prompts": "fnv1a64-e6857591c1e312b8",
+     "source": "fnv1a64-b06f57e06875f2f2",
+     "semantic": "fnv1a64-f55492f17e8361d4",
+     "analyzer": "fnv1a64-864e08afda7299ac",
+     "rules": "fnv1a64-18a00127ee76b4ab",
+     "prompts": "fnv1a64-30e38ac64cdf6567",
      "weights": "fnv1a64-812627a152e7472a",
-     "continuity": "fnv1a64-0701d15417ff9a9d"
+     "continuity": "fnv1a64-d30bca51d4a2424a"
     },
     "stats": {
-     "definitions": 28,
-     "options": 133,
-     "sourceRules": 12,
-     "compiledRules": 12
+     "definitions": 31,
+     "options": 143,
+     "sourceRules": 15,
+     "compiledRules": 15
     },
-    "fingerprint": "v5.fnv1a64-012361ced34fd132",
+    "fingerprint": "v5.fnv1a64-920c459feb197843",
     "json": "{\"format\":\"asset-maid-preset\",\"title\":\"기본 프리셋\",\"content\":{}}"
    }
   },
@@ -1221,21 +1221,21 @@
     "valid": true,
     "diagnostics": [],
     "hashes": {
-     "source": "fnv1a64-5a8af409ef8809fd",
-     "semantic": "fnv1a64-554a124a78533747",
-     "analyzer": "fnv1a64-19e6fcb0d0a50701",
-     "rules": "fnv1a64-021872b0513c121d",
-     "prompts": "fnv1a64-e6857591c1e312b8",
+     "source": "fnv1a64-b06f57e06875f2f2",
+     "semantic": "fnv1a64-f55492f17e8361d4",
+     "analyzer": "fnv1a64-864e08afda7299ac",
+     "rules": "fnv1a64-18a00127ee76b4ab",
+     "prompts": "fnv1a64-30e38ac64cdf6567",
      "weights": "fnv1a64-812627a152e7472a",
-     "continuity": "fnv1a64-0701d15417ff9a9d"
+     "continuity": "fnv1a64-d30bca51d4a2424a"
     },
     "stats": {
-     "definitions": 28,
-     "options": 133,
-     "sourceRules": 12,
-     "compiledRules": 12
+     "definitions": 31,
+     "options": 143,
+     "sourceRules": 15,
+     "compiledRules": 15
     },
-    "fingerprint": "v5.fnv1a64-012361ced34fd132",
+    "fingerprint": "v5.fnv1a64-920c459feb197843",
     "json": "{\"format\":\"asset-maid-preset\",\"title\":\"기본 프리셋\",\"content\":{}}"
    }
   },
@@ -1262,21 +1262,21 @@
     "valid": true,
     "diagnostics": [],
     "hashes": {
-     "source": "fnv1a64-5a8af409ef8809fd",
-     "semantic": "fnv1a64-554a124a78533747",
-     "analyzer": "fnv1a64-19e6fcb0d0a50701",
-     "rules": "fnv1a64-021872b0513c121d",
-     "prompts": "fnv1a64-e6857591c1e312b8",
+     "source": "fnv1a64-b06f57e06875f2f2",
+     "semantic": "fnv1a64-f55492f17e8361d4",
+     "analyzer": "fnv1a64-864e08afda7299ac",
+     "rules": "fnv1a64-18a00127ee76b4ab",
+     "prompts": "fnv1a64-30e38ac64cdf6567",
      "weights": "fnv1a64-812627a152e7472a",
-     "continuity": "fnv1a64-0701d15417ff9a9d"
+     "continuity": "fnv1a64-d30bca51d4a2424a"
     },
     "stats": {
-     "definitions": 28,
-     "options": 133,
-     "sourceRules": 12,
-     "compiledRules": 12
+     "definitions": 31,
+     "options": 143,
+     "sourceRules": 15,
+     "compiledRules": 15
     },
-    "fingerprint": "v5.fnv1a64-012361ced34fd132",
+    "fingerprint": "v5.fnv1a64-920c459feb197843",
     "json": "{\"format\":\"asset-maid-preset\",\"title\":\"Two\",\"content\":{\"rules\":[]}}"
    }
   }

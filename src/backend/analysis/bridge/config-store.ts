@@ -253,6 +253,22 @@ export class AmConfigStore {
     await this.queue;
   }
 
+  // 0.9.93.2 analysis controllers commit a single persisted snapshot. This store
+  // has no separate editor drafts. persistAmConfigChange merges concurrent edits.
+  getReadError(_domains: readonly string[]): string {
+    return this.getPersistenceSnapshot().error;
+  }
+
+  async commitUpdate(
+    mutate: (current: AmConfig, saved: AmConfig) => { persisted: AmConfig } | null,
+    options: UpdateOptions = {},
+  ): Promise<void> {
+    const snapshot = this.current;
+    const result = mutate(snapshot, snapshot);
+    if (result) this.update(() => result.persisted, options);
+    await this.flushSave();
+  }
+
   getDomainRevision(domain: string): number {
     return this.domainRevisions.get(domain) ?? 0;
   }

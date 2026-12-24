@@ -9,6 +9,7 @@ import { IconButton } from "../overlay/ui/index.js";
 import { ChevronLeftIcon, ChevronRightIcon, ImageOffIcon, LoaderIcon, SaveIcon, UndoIcon } from "./icons.js";
 import { fill, ZOOM_LABELS } from "./labels.js";
 import { aiChoiceZoneTop, AI_CHOICE_ZONE, clampCoordinate, containRect, formatCenter, isRemovalPoint, parkedX, pointToCenter, type CoordinateMarker, type Rect } from "./model.js";
+import { SceneLayoutOverlay, type OverlayProps } from "./scene-layout.js";
 
 const MARKER_COLORS = ["bg-coordinate-1", "bg-coordinate-2", "bg-coordinate-3", "bg-coordinate-4", "bg-coordinate-5", "bg-coordinate-6", "bg-coordinate-7", "bg-coordinate-8"];
 export function markerColor(index: number): string {
@@ -38,12 +39,13 @@ export interface StageProps {
   compact?: boolean;
   onTap?: () => void;
   board?: CoordinateBoardState | null;
+  layout?: { key: string } & Omit<OverlayProps, "rect" | "bottomInset">;
   /** Bottom area covered by mobile chrome (px). */
   bottomInset?: number;
   children?: ComponentChildren;
 }
 
-export function Stage({ url, pending, alt, width, height, canStep, onStep, compact, onTap, board, bottomInset = 0, children }: StageProps) {
+export function Stage({ url, pending, alt, width, height, canStep, onStep, compact, onTap, board, layout, bottomInset = 0, children }: StageProps) {
   const stage = useRef<HTMLElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [rect, setRect] = useState<Rect | null>(null);
@@ -128,6 +130,11 @@ export function Stage({ url, pending, alt, width, height, canStep, onStep, compa
           )}
         </>
       ) : null}
+      {layout && !board && rect && status === "ready" && (
+        <SceneLayoutOverlay key={layout.key} rect={rect} scene={layout.scene} bottomInset={bottomInset}
+          available={layout.available} reuse={layout.reuse} onReuse={layout.onReuse}
+          edited={layout.edited} onEdit={layout.onEdit} />
+      )}
       {children}
     </section>
   );

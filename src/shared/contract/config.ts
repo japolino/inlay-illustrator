@@ -72,6 +72,13 @@ export const NOVELAI_MODELS: readonly { value: string; label: string }[] = novel
 export const DEFAULT_NOVELAI_MODEL = novelaiModelsJson.defaultModel;
 export const CHARACTER_REFERENCE_TYPES = ["character", "style", "character&style"] as const;
 export type CharacterReferenceType = (typeof CHARACTER_REFERENCE_TYPES)[number];
+export const V5_REFERENCE_TYPES = [...CHARACTER_REFERENCE_TYPES, "outfit"] as const;
+export type V5ReferenceType = (typeof V5_REFERENCE_TYPES)[number];
+
+/** Asset Maid 0.9.93.2 gl_932. Do not forward reference bytes to unknown model ids. */
+export function supportsV5References(model: unknown): boolean {
+  return model === "nai-diffusion-5-full" || model === "nai-diffusion-5-curated" || model === "nai-diffusion-5-full-medium";
+}
 /** NovelAI V5 Medium wire model (AM 0.9.90 `p5e$990`). */
 export const NOVELAI_V5_MEDIUM_MODEL = "nai-diffusion-5-full-medium";
 export const NOVELAI_V5_FULL_MODEL = "nai-diffusion-5-full";
@@ -94,7 +101,7 @@ export function normalizeNovelAIEffort(value: unknown): NovelAIEffort {
 /** Sampling a NovelAI image was actually made with (AM 0.9.90 `finalizedPrompt.sampling` -> `analyzerDecision.novelaiSampling`). */
 export interface NovelAISampling { model: string; effort: NovelAIEffort; steps: number; sampler: string; scale: number; cfgRescale: number; noiseSchedule: string }
 
-/** AM `Uj`: NovelAI V5 model test (V5 has no director reference). */
+/** NovelAI V5 model family, including variants without references. */
 export function isNovelAIV5Model(model: unknown): boolean {
   return /^nai-diffusion-5(?:-|$)/u.test(trimString(model));
 }
@@ -381,6 +388,8 @@ export interface AnalyzerSettings {
 
 export const BEAT_TYPES = ["everyday", "intimacy", "tension", "confrontation", "action", "impact", "reaction", "spectacle", "aftermath"] as const;
 export type BeatType = (typeof BEAT_TYPES)[number];
+export const LAYOUT_MODES = ["auto", "soft", "balanced", "firm", "off"] as const;
+export type LayoutMode = (typeof LAYOUT_MODES)[number];
 
 export interface JevConnectionSettings {
   /** Disabled by default. Empty mappings use the built-in direction for that beat. */
@@ -388,6 +397,8 @@ export interface JevConnectionSettings {
   /** Auto direction adds one final shot-writing pass per Anima batch unless disabled. */
   cinematicAnima?: boolean;
   beatGuidelines?: Partial<Record<BeatType, string>>;
+  /** Applies only to a workflow with a dedicated Inlay scene layout input. */
+  layoutByBeat?: Partial<Record<BeatType, LayoutMode>>;
   /** Lumiverse Decision connection id; "" = host default connection. */
   connectionId?: string;
   /** Default of the per-charx "roster preselection" toggle. */
@@ -412,6 +423,12 @@ export interface NovelAISettings {
   useOrder: boolean;
   characterReferenceEnabled: boolean;
   characterReferenceType: CharacterReferenceType;
+  /** Separate opt-in so existing V4.5 profiles never silently enable V5 uploads. */
+  v5ReferenceEnabled?: boolean;
+  v5ReferenceType?: V5ReferenceType;
+  v5ReferenceStrength?: number;
+  characterReferencePreferSameOutfit?: boolean;
+  multiCharacterReferenceEnabled?: boolean;
   characterReferenceStrength: number;
   characterReferenceFidelity: number;
   characterPrompts: unknown[];
@@ -541,6 +558,8 @@ export interface InlayConfig {
  * document. `novelai.naiModel` is the resolved image model (connection model when no override).
  */
 export interface RuntimeConfig extends Omit<InlayConfig, "characterPrompt" | "novelai" | "runtime"> {
+  /** Upstream checks these flags even for NovelAI. Lumiverse has no GPT reference route here. */
+  gptReferenceSettings: { characterReferenceEnabled: false; multiCharacterReferenceEnabled: false };
   novelai: NovelAISettings & { naiModel: string };
   characterPrompt: GlobalCharacterPromptSettings & CharacterScopedPrompt;
   /**
@@ -549,6 +568,12 @@ export interface RuntimeConfig extends Omit<InlayConfig, "characterPrompt" | "no
    */
   presetCatalog: { atelier?: AtelierCatalog };
   runtime: RuntimeSettings & {
+    comfyuiReferenceSettings: {
+      referenceSelectionMode: "ai";
+      autoCharacterUseBaseReference: boolean;
+      autoOutfitUseBaseReference: boolean;
+      outfitReferenceMode: "reference-image";
+    };
     /** Atelier data merged from `config/atelier.json` (see `AtelierRuntimeOverlay`). */
     instructionChanges?: DefaultChanges;
     freeGenerationLibrary?: AtelierRuntimeOverlay["freeGenerationLibrary"];
@@ -864,6 +889,11 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
     useCoords: bool(n.useCoords, d.useCoords),
     useOrder: bool(n.useOrder, d.useOrder),
     characterReferenceEnabled: n.characterReferenceEnabled === true,
+    ...(typeof n.v5ReferenceEnabled === "boolean" ? { v5ReferenceEnabled: n.v5ReferenceEnabled } : {}),
+    ...(n.v5ReferenceType !== undefined ? { v5ReferenceType: oneOf(n.v5ReferenceType, V5_REFERENCE_TYPES, "character") } : {}),
+    ...(n.v5ReferenceStrength !== undefined ? { v5ReferenceStrength: clampNumber(n.v5ReferenceStrength, 0.6, 0, 5) } : {}),
+    ...(typeof n.characterReferencePreferSameOutfit === "boolean" ? { characterReferencePreferSameOutfit: n.characterReferencePreferSameOutfit } : {}),
+    ...(typeof n.multiCharacterReferenceEnabled === "boolean" ? { multiCharacterReferenceEnabled: n.multiCharacterReferenceEnabled } : {}),
     characterReferenceType: oneOf(n.characterReferenceType, CHARACTER_REFERENCE_TYPES, "character"),
     characterReferenceStrength: clampNumber(n.characterReferenceStrength, 0.6, 0, 1),
     characterReferenceFidelity: clampNumber(n.characterReferenceFidelity, 1, 0, 1),
@@ -879,6 +909,12 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
     ...(typeof jevRaw.cinematicAnima === "boolean" ? { cinematicAnima: jevRaw.cinematicAnima } : {}),
     ...(jevRaw.beatGuidelines ? {
       beatGuidelines: Object.fromEntries(BEAT_TYPES.map((beat) => [beat, trimString(asRecord(jevRaw.beatGuidelines)[beat])]).filter(([, id]) => id)),
+    } : {}),
+    ...(jevRaw.layoutByBeat ? {
+      layoutByBeat: Object.fromEntries(BEAT_TYPES.flatMap(beat => {
+        const mode = asRecord(jevRaw.layoutByBeat)[beat] as LayoutMode;
+        return LAYOUT_MODES.includes(mode) && mode !== "auto" ? [[beat, mode]] : [];
+      })),
     } : {}),
     rosterSelectionDefault: typeof jevRaw.rosterSelectionDefault === "boolean" ? jevRaw.rosterSelectionDefault : jevRaw.selectionEnabled === true,
     // A cleared field is kept: it selects the connection's model (other providers reject `jev-latest`).
@@ -1297,9 +1333,18 @@ export function buildRuntimeConfig(global: InlayConfig, document: CharacterDocum
   if (characterId && document?.animaArtistId) animaSelection[characterId] = document.animaArtistId;
   const runtime: RuntimeConfig = {
     ...g,
-    runtime: { ...g.runtime },
+    gptReferenceSettings: { characterReferenceEnabled: false, multiCharacterReferenceEnabled: false },
+    runtime: {
+      ...g.runtime,
+      comfyuiReferenceSettings: {
+        referenceSelectionMode: "ai",
+        autoCharacterUseBaseReference: true,
+        autoOutfitUseBaseReference: true,
+        outfitReferenceMode: "reference-image",
+      },
+    },
     presetCatalog: {},
-    novelai: { ...g.novelai, naiModel, characterReferenceEnabled: isNovelAIV5Model(naiModel) ? false : g.novelai.characterReferenceEnabled },
+    novelai: { ...g.novelai, naiModel, characterReferenceEnabled: isNovelAIV5Model(naiModel) ? supportsV5References(naiModel) && g.novelai.v5ReferenceEnabled === true : g.novelai.characterReferenceEnabled },
     animaArtists: { ...g.animaArtists, selection: { ...g.animaArtists.selection, bySourceId: animaSelection } },
     characterPrompt: { ...g.characterPrompt, ...(document ? cp : ({} as CharacterScopedPrompt)) } as GlobalCharacterPromptSettings & CharacterScopedPrompt,
   };

@@ -178,9 +178,8 @@ export interface AnalyzerContextInputs {
   analyzerPersonaDefaultOutfitId: string;
   personaGender: string;
   v5PromptContext(identityKeys: string[]): Record<string, unknown>;
-  references(actors: ImageActorLike[]): CharacterReference[];
-  outfitReference(actors: ImageActorLike[]): CharacterReference | null;
-  characterReference(actors: ImageActorLike[]): CharacterReference | null;
+  referenceSelection?: { names: string[]; instruction: string };
+  references(actors: ImageActorLike[], selectedName?: string, artistId?: string): CharacterReference[];
   /** Per-actor seed setting (`sxt`). */
   seedSetting(actors: ImageActorLike[]): { key?: string; seed: string; fixed: boolean };
   visualContinuity: VisualContinuityContext;
@@ -459,6 +458,7 @@ export function assembleAnalyzerInput(o: AssembleAnalyzerInputOptions): Assemble
     candidateSlots: o.candidateSlots,
     targetImageCount: o.targetImageCount,
     imageCountConstraint: o.imageCountConstraint,
+    ...(ft.referenceSelection ? { referenceSelection: ft.referenceSelection } : {}),
     actorCandidates: ft.analyzerIdentityCandidates,
     personaCandidates: ft.analyzerPersonaCandidates,
     outfitCandidates: ft.analyzerOutfitCandidates,

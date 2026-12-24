@@ -22,6 +22,8 @@ import {
   PROVIDER_CAPABILITIES,
   generationProviderFromLumiverse,
   isReferenceEnabledForProvider,
+  isNovelAIV5Model,
+  supportsV5References,
   usesAnimaArtists,
   type GenerationProvider,
   type InlayConfig
@@ -57,7 +59,13 @@ export function providerInfo(config: InlayConfig | null, status: BackendStatus |
   return {
     provider,
     referenceUiVisible: caps.referenceUiMode === "full",
-    referencesEnabled: isReferenceEnabledForProvider(provider, config?.novelai?.characterReferenceEnabled !== false, config?.runtime?.comfyuiCharacterReferenceEnabled !== false),
+    referencesEnabled: isReferenceEnabledForProvider(
+      provider,
+      isNovelAIV5Model(config?.image?.model)
+        ? supportsV5References(config?.image?.model) && config?.novelai?.v5ReferenceEnabled === true
+        : config?.novelai?.characterReferenceEnabled !== false,
+      config?.runtime?.comfyuiCharacterReferenceEnabled !== false,
+    ),
     outfitGeneration: caps.outfitImageGeneration === "enabled",
     anima: usesAnimaArtists(provider)
   };

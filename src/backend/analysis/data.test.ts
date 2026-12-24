@@ -10,7 +10,8 @@ const EXTRACT = "C:/Users/eme4/asset-maid-port/extract/";
  * profile v1 rewrite, no analysis profile picker). The extract folder above is the 0.9.89-era extraction, so these are
  * checked against the slice instead (next test).
  */
-const REEXTRACTED_0_9_90 = new Set([
+const REEXTRACTED = new Set([
+  "analysis-prompt-artist-metadata-extraction.system.txt", // 0.9.93.2 weight syntax
   "analysis-prompt-character-analysis-image.system.txt",
   "analysis-prompt-character-analysis-metadata.system.txt",
   "analysis-prompt-character-analysis-text.system.txt",
@@ -33,7 +34,7 @@ describe("analysis data files", () => {
   test("copies are byte-identical to the Asset Maid extracts (when the extract folder exists)", () => {
     if (!existsSync(EXTRACT)) return;
     for (const file of readdirSync(DATA)) {
-      if (file === ".gitattributes" || REEXTRACTED_0_9_90.has(file)) continue;
+      if (file === ".gitattributes" || REEXTRACTED.has(file)) continue;
       const source = file.startsWith("llm-") ? `${EXTRACT}llm/${file.slice(4)}` : `${EXTRACT}data/${file}`;
       expect(readFileSync(new URL(file, DATA)).equals(readFileSync(source))).toBe(true);
     }

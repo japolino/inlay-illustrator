@@ -63,7 +63,7 @@ export function createGenerationBatchExecutor(
   sessions: unknown,
   comfyUIReferences: { prepare(reference: unknown, options?: { signal?: AbortSignal }): Promise<unknown> } | undefined,
 ): GenerationBatchExecutor {
-  return coreCreateExecutor(dispatcher, sessions, comfyUIReferences) as GenerationBatchExecutor;
+  return coreCreateExecutor(dispatcher, sessions, comfyUIReferences, undefined, undefined) as GenerationBatchExecutor;
 }
 
 /**

@@ -11,11 +11,13 @@
 import { directBeats } from "./beat-direction.js";
 import type { IllustrationPreview } from "../../shared/contract/rpc.js";
 import type { RequestGround } from "./providers.js";
+import { readSceneReference, type SceneReference } from "./scene-reference.js";
 import type { Infill } from "./scene-infill.js";
 import { createAnimaDirector } from "./anima-director.js";
 import {
   applyAtelierOverlay,
   buildRuntimeConfig,
+  supportsV5References,
   type AtelierRuntimeOverlay,
   type GenerationAnalysisRecord,
   chatKeyForChat,
@@ -68,6 +70,7 @@ import {
 } from "../../engine/continuity/index.js";
 import { buildCharxAssetRegexDetectors, detectImageTokens, detectNativeAssetMarkups, type NativeAssetDetector } from "../../engine/text/index.js";
 import type { ImageProviderId } from "../../engine/index.js";
+import { readLayout, type SceneLayout } from "../../shared/scene-layout.js";
 import type { BackendServices, ChatInfo, PersonaInfo, ResolvedImageTarget } from "../services/types.js";
 import type { BackendModules } from "../rpc/types.js";
 import type { EnginePort } from "./engine-port.js";
@@ -116,6 +119,8 @@ export interface RevisionInput {
 
 /** Stored per generated entry (zoom details, regeneration). Sidecar `chats/<chatId>/pipeline.json`. */
 export interface GenerationRecord {
+  sceneLayout?: SceneLayout;
+  sceneReference?: SceneReference;
   entryId: string;
   imageId: string;
   assetName: string;
@@ -496,7 +501,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     const decorate = (base: Rec): Rec => {
       const runtime = jsonClone(base);
       const novelai = rec(runtime.novelai);
-      runtime.novelai = { ...novelai, naiModel: imageTarget.model, characterReferenceEnabled: imageTarget.isNovelAIV5 ? false : novelai.characterReferenceEnabled };
+      runtime.novelai = { ...novelai, naiModel: imageTarget.model, characterReferenceEnabled: imageTarget.isNovelAIV5 ? supportsV5References(imageTarget.model) && config.novelai.v5ReferenceEnabled === true : config.novelai.characterReferenceEnabled };
       const cp = mergeCharacterPrompts(rec(runtime.characterPrompt), otherPrompts);
       runtime.characterPrompt = { ...cp, characterForms: { ...rec(cp.characterForms), ...generatedForms } };
       runtime.runtime = { ...rec(runtime.runtime), generationProvider: engineProvider };
@@ -681,7 +686,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     });
     const input: Rec = {
       directAnimaBatch: engineProvider === "comfy-ui"
-        ? createAnimaDirector(services, req, analysisConfig, ne, idLabel, imageTarget.previewSize)
+        ? createAnimaDirector(services, req, analysisConfig, ne, idLabel, imageTarget.previewSize, imageTarget.sceneLayoutEnabled)
         : undefined,
       onBatchPlanned: (items: readonly unknown[]) => {
         const planned = items.flatMap((item) => {
@@ -706,8 +711,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
         matchedAssetCount: W.min,
         totalAssetCount: W.max,
       },
-      // Gemini 4 Argon on a Vertex connection gets the compact response contract (AM 0.9.91 `c0e`); an unreadable connection
-      // leaves the config as it is and fails later, in the analyzer call, with its own message.
+      // Resolve the provider for the analyzer. The LLM service reports any unavailable connection.
       analysisConfig: engineAnalysisConfig(config.analysis, await services.llm.analyzerTarget().catch(() => null)),
       novelAIConfig: { ...resolveNovelAIRunConfig(amConfig, { sourceId }), apiKey: "lumiverse-connection" },
       ...(req.revision
@@ -748,8 +752,6 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
       ...(formWatch ? { formWatch } : {}),
       v5PromptContext: ft.v5PromptContext,
       references: ft.references,
-      outfitReference: ft.outfitReference,
-      characterReference: ft.characterReference,
       seedSetting: req.revision ? () => ({ seed: str(req.revision!.seed), fixed: !!(req.revision!.seedFixed && str(req.revision!.seed)) }) : ft.seedSetting,
       previousCharacterStateMap: ft.previousCharacterStateMap,
       previousContinuitySnapshot: getLatestContinuityCheckpointSnapshot(hr, chatKey, "novelai-v5"),
@@ -849,6 +851,8 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
           presetId: str(decision.preset_id ?? decision.composition_id),
           analyzerText: str(decision.reason ?? decision.body_action),
           sentParameters: rec(meta.sentParameters),
+          ...(meta.sceneLayout ? { sceneLayout: readLayout(meta.sceneLayout) } : {}),
+          ...(meta.sceneReference ? { sceneReference: readSceneReference(meta.sceneReference) } : {}),
           generationOrigin: origin,
           ...(entry.parentEntryId ? { parentEntryId: entry.parentEntryId } : {}),
           ...(analysis ? { analysis } : {}),
@@ -856,7 +860,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
         entries.push(entry);
         req.onPreviews?.([preview(slot, width, height, imageId)]);
       },
-      skipSlotNumbers: skipSlotIndexes,
+      ...(skipSlotIndexes.length ? { resume: { handledSlots: skipSlotIndexes, blockedSlots: req.deletedSlotIndices } } : {}),
       cancelPrevious: true,
       signal: runAbort.signal,
       onEvent(e: Rec) {
@@ -936,7 +940,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
             ? `The saved analysis plan of this partial run is gone (the extension restarted, or the settings changed). Analyzing again for the ${context.targetImageCount} missing image(s); the saved ones are kept.`
             : "The saved analysis plan of this partial run is gone, and no image is missing; nothing to generate.",
         );
-        if (context) await runEngine({ ...input, skipSlotNumbers: [], analyzerInput: { ...rec(input.analyzerInput), checkpointPolicy: "restart-analysis", context } });
+        if (context) await runEngine({ ...input, resume: undefined, analyzerInput: { ...rec(input.analyzerInput), checkpointPolicy: "restart-analysis", context } });
       }
       await req.assertTarget();
     } catch (e) {

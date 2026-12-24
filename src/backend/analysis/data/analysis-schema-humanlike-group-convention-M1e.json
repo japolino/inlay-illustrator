@@ -1,11 +1,10 @@
 {
   "hair.color": {
-    "meaning": "Return only persistent hair color and multicolor structure.",
-    "selection": "up_to_3_nonredundant_tags"
+    "hint": "Includes multicolor patterns.",
+    "selection": "up to 3"
   },
   "hair.length": {
-    "meaning": "Return only one identifiable representative hair-length Danbooru tag.",
-    "selection": "single_nonredundant_tag",
+    "selection": "1",
     "allowedValues": [
       "bald",
       "very short hair",
@@ -17,36 +16,31 @@
     ]
   },
   "hair.style": {
-    "meaning": "Return only persistent hairstyles; exclude temporary states caused by wetness, wind, or hand movements.",
-    "selection": "up_to_4_nonredundant_tags"
+    "selection": "up to 4"
   },
   "head.other": {
-    "meaning": "Return only fixed head traits other than hair and eyes. Include horns, animal ears, pointy ears, antennae, and facial markings; exclude hats, glasses, and hair ornaments.",
-    "selection": "up_to_4_nonredundant_tags"
+    "hint": "Head anatomy and facial markings, including horns and ears.",
+    "selection": "up to 4"
   },
   "eyes.color": {
-    "meaning": "Return only eye color. Put heterochromia in eyes.structure.",
-    "selection": "up_to_2_nonredundant_tags"
+    "selection": "up to 2"
   },
   "eyes.structure": {
-    "meaning": "Return only persistent iris, pupil, and eye-count traits; exclude expressive eye states.",
-    "selection": "up_to_2_nonredundant_tags"
+    "hint": "Iris, pupils, eye count and heterochromia.",
+    "selection": "up to 2"
   },
   "body.skin": {
-    "meaning": "Return only persistent skin color; exclude lighting, blushing, and stains.",
-    "selection": "up_to_2_nonredundant_tags"
+    "hint": "Skin color only.",
+    "selection": "up to 2"
   },
   "body.build": {
-    "meaning": "Return the corresponding Danbooru tag only when overall body build is clear.",
-    "selection": "up_to_2_nonredundant_tags"
+    "selection": "up to 2"
   },
   "body.proportions": {
-    "meaning": "Return only Danbooru tags for clear, persistent body proportions.",
-    "selection": "up_to_3_nonredundant_tags"
+    "selection": "up to 3"
   },
   "body.breast_size": {
-    "meaning": "Select only one when the breasts are visible and their size can be clearly determined.",
-    "selection": "single_nonredundant_tag",
+    "selection": "1",
     "allowedValues": [
       "small breasts",
       "medium breasts",
@@ -56,19 +50,18 @@
     ]
   },
   "body.breast_other": {
-    "meaning": "Return only directly supported, persistent breast or chest traits other than size. Exclude clothing, pose, actions and temporary states. Do not infer hidden anatomy. Use body.breast_size for size and marks.distinctive for marks.",
-    "selection": "up_to_4_nonredundant_tags"
+    "hint": "Chest traits other than size or markings.",
+    "selection": "up to 4"
   },
   "marks.distinctive": {
-    "meaning": "Return persistent moles, freckles, scars, tattoos, and birthmarks on body parts other than the head.",
-    "selection": "up_to_4_nonredundant_tags"
+    "hint": "Body markings outside the head.",
+    "selection": "up to 4"
   },
   "nonhuman.features": {
-    "meaning": "Return only persistent nonhuman body structures outside the head, such as wings and tails.",
-    "selection": "up_to_4_nonredundant_tags"
+    "hint": "Nonhuman anatomy outside the head.",
+    "selection": "up to 4"
   },
   "custom": {
-    "meaning": "Return only persistent distinctive humanlike appearance that belongs to no other specific group.",
-    "selection": "nonredundant_tags_only_when_no_specific_group_applies"
+    "selection": "only when no specific group applies"
   }
 }

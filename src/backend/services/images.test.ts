@@ -125,7 +125,28 @@ describe("image helpers", () => {
     expect(imageRequestTimeoutMs("comfy-ui", config)).toBe(5000);
   });
 
-  test("NovelAI V5: no director reference, random seed when empty, skip_cfg only for 4.5", () => {
+  test("V5 director references use upstream captions and preserve strengths above one", () => {
+    const refs = [
+      { type: "character", preferSameOutfit: true, strength: 2.5 },
+      { type: "character&style", preferSameOutfit: false, strength: 0.9 },
+      { type: "outfit", strength: 8 },
+    ] as const;
+    const built = buildNovelAIParameters(
+      { purpose: "chat", prompt: "x", negativePrompt: "", width: 1024, height: 1024,
+        novelai: { characterReferences: refs.map(r => ({ ...r, data: "data:image/png;base64,QQ==", mimeType: "image/png", fidelity: 0.4 })) } },
+      normalizeConfig({ novelai: { v5ReferenceEnabled: true } }),
+      { model: "nai-diffusion-5-full", isNovelAIV5: true },
+    );
+    expect(built.parameters.resolvedReferenceImages).toBeUndefined();
+    const body = JSON.parse(built.parameters.rawRequestOverride as string).parameters;
+    expect(body.director_reference_images).toEqual(["QQ==", "QQ==", "QQ=="]);
+    expect(body.director_reference_strength_values).toEqual([2.5, 0.9, 5]);
+    expect(body.director_reference_secondary_strength_values).toEqual([0, 0, 0]);
+    expect(body.director_reference_descriptions.map((d: { caption: { base_caption: string } }) => d.caption.base_caption))
+      .toEqual(["character_mainoutfit", "character&style_anyoutfit", "costume"]);
+  });
+
+  test("NovelAI V5: director references off by default, random seed when empty, skip_cfg only for 4.5", () => {
     const config = normalizeConfig({});
     const built = buildNovelAIParameters(
       { purpose: "chat", prompt: "x", negativePrompt: "", width: 1024, height: 1024, novelai: { characterReferences: [{ data: "QQ==", mimeType: "image/png", strength: 1, fidelity: 1, type: "style" }] } },

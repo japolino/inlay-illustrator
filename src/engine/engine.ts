@@ -194,7 +194,7 @@ export function createAssetMaidEngine(options: AssetMaidEngineOptions): AssetMai
     createProviderQueues({ getIntervalMs }),
     options.getRetryCount ?? (() => 5),
   );
-  const coreExecutor = createGenerationBatchExecutor(dispatcher, sessions, options.comfyUIReferences);
+  const coreExecutor = createGenerationBatchExecutor(dispatcher, sessions, options.comfyUIReferences, undefined, undefined);
   const executor = withPreparedBatchItems(coreExecutor, (input, items) => {
     const routed = routeCoordinates(input, items);
     return options.prepareBatchItems ? options.prepareBatchItems(input, routed) : [...routed];

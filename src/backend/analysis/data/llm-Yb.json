@@ -448,7 +448,7 @@
         "Return at most one combined artist_prompts entry.",
         "Include only artist, style, media, year, and quality elements.",
         "Preserve the artist prompt's tag order, numeric NovelAI emphasis, and opening/closing :: groups.",
-        "Always put exactly one space before the closing :: and correct only obvious aritst: typos to artist:.",
+        "Preserve the original spacing before closing :: and correct only obvious aritst: typos to artist:.",
         "In metadata and text modes, return only artist/style elements explicitly present in the evidence.",
         "For metadata negative_prompt, use only artist/style/media/year/quality suppression tags stated in summary.artist_negative_candidate; do not reintroduce other original uc items.",
         "In image and text modes, return an empty negative_prompt because no explicit negative evidence is available.",

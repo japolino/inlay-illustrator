@@ -6,7 +6,7 @@ import {
   applyNonArtistWeightToPrompt as coreApplyToPrompt,
   applyNonArtistWeightToRequest as coreApplyToRequest,
   Im as coreNormalizeWeight,
-  hm as coreNormalizeWeightSyntax,
+  kF_932 as coreNormalizeWeightSyntax,
 } from "../core/asset-maid-core";
 import type { NonArtistPromptSource, NonArtistPromptWeight, NonArtistWeightConfig, PromptSegments, WeightablePrompt } from "./types";
 

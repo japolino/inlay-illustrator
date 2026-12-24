@@ -1,6 +1,6 @@
 {
- "source": "tmp-audit/upstream/pretty/0.9.91.n90.p120.js",
- "sourceLabel": "AssetMaid 0.9.91 (0.9.91.n90.p120.js: prettier 3.7.4 width 120 of the original 0.9.91 bundle, top-level names rewritten to the 0.9.90 names the port uses; names ending in _91 are new in 0.9.91; see src/engine/core/tooling/README.md)",
+ "source": "tmp-audit/upstream/pretty/0.9.93.2.n90.p120.js",
+ "sourceLabel": "AssetMaid 0.9.93.2 (3e61d74, Prettier 3.7.4 width 120, canonical 0.9.90 names with _91 and _932 additions, see src/engine/core/tooling/README.md)",
  "out": "src/backend/pipeline/core/auto-core.ts",
  "manifest": "tmp-audit/upstream/out/manifest-auto.json",
  "envImport": "../../../engine/core/env",

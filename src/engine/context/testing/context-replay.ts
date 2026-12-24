@@ -48,8 +48,13 @@ export async function replayContextScenario(kit: ContextKit, sc: ContextScenario
   out.inputs = toPlainValue(withoutFunctions(m));
   out.v5PromptContext = toPlainValue(m.v5PromptContext!([...sc.v5Keys]));
   out.references = sc.actors.map((a) => toPlainValue(m.references!(structuredClone(a))));
-  out.outfitReference = sc.actors.map((a) => toPlainValue(m.outfitReference!(structuredClone(a))));
-  out.characterReference = sc.actors.map((a) => toPlainValue(m.characterReference!(structuredClone(a))));
+  // Since 0.9.93 both reference roles are selected by the same callback.
+  for (const role of ["outfit", "character"]) {
+    out[role + "Reference"] = sc.actors.map((a) => {
+      const refs = m.references!(structuredClone(a)) as { role?: string }[];
+      return toPlainValue(refs.find((r) => (r.role ?? "outfit") === role) ?? null);
+    });
+  }
   out.seedSetting = toPlainValue(m.seedSetting!(structuredClone(sc.actors[0])));
 
   const cfg = input.config;
@@ -109,8 +114,6 @@ export async function replayContextScenario(kit: ContextKit, sc: ContextScenario
   tmat.v5PromptContext!([...sc.v5Keys]);
   for (const a of sc.actors) {
     tmat.references!(structuredClone(a));
-    tmat.outfitReference!(structuredClone(a));
-    tmat.characterReference!(structuredClone(a));
   }
   out.reads = {
     config: tc.paths(),

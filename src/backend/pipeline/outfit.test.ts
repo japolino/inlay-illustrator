@@ -348,18 +348,18 @@ describe("analyzer outfit awareness", () => {
     }
     expect(after.response_contract.analysis_policy.outfits.part_contradiction).toContain("black stockings vs. white knee-high socks");
     expect(after.response_contract.analysis_policy.outfits.existing_match_instruction).toBe(before.response_contract.analysis_policy.outfits.existing_match_instruction);
-    expect(after.response_contract.analysis_policy.freeform.clothing_in_natural_language).toBeTruthy();
+    expect(after.response_contract.analysis_policy.freeform).toContain(FREEFORM_CLOTHING_POLICY.clothing_in_natural_language);
     expect(after.response_contract.inputDefaults.outfit_parts).toBeTruthy();
     const strip = (p: Record<string, unknown>) => JSON.stringify({ ...p, appearance_catalog: undefined, response_contract: undefined });
     expect(strip(after)).toBe(strip(before));
     expect(augmented.find((m) => m.role === "system")).toBe(messages.find((m) => m.role === "system"));
   });
 
-  test("the compact Argon contract (AM 0.9.91: freeform is one string) keeps upstream's text and gets the clothing rules and the part policy", () => {
-    const compact = buildV5AnalyzerMessages(build.request as never, { argonContract: true }).messages as unknown as typeof messages;
+  test("the preferred-slot request keeps upstream text and the clothing policy", () => {
+    const compact = buildV5AnalyzerMessages(build.request as never, { preferredSlotNumbers: [0] }).messages as unknown as typeof messages;
     const before = payloadOf(compact).response_contract.analysis_policy;
     expect(typeof before.freeform).toBe("string");
-    expect(typeof payloadOf(messages).response_contract.analysis_policy.freeform).toBe("object");
+    expect(typeof payloadOf(messages).response_contract.analysis_policy.freeform).toBe("string");
     const augmented = augmentV5AnalyzerMessages(compact, (k, f, o) => index.wire(k, f, o))!;
     const after = payloadOf(augmented).response_contract.analysis_policy;
     expect(after.freeform).toBe(`${before.freeform} ${Object.values(FREEFORM_CLOTHING_POLICY).join(" ")}`);

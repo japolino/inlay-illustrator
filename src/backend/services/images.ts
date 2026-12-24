@@ -4,8 +4,7 @@
  * NovelAI (host provider LV/src/image-gen/providers/novelai.ts):
  * - Host parameters: `resolution "WxH"` (width/height are ignored by the host), `sampler`, `steps`, `guidance` (-> scale),
  *   `seed` (non-negative safe integer; random uint32 when empty, AM `Ii`/`c2` @108822), `negativePrompt` (the ONLY negative the
- *   host reads), `characterTags [{tags}]`, `resolvedReferenceImages` + `referenceFidelity` (director reference, V4.5 only; never V5,
- *   AM `yge` / `Out` @108882-108896).
+ *   host reads), `characterTags [{tags}]`, `resolvedReferenceImages` + `referenceFidelity` (V4.5 director references, V5 uses the upstream body override).
  * - Everything the host does not expose goes through `parameters.rawRequestOverride` (a JSON string deep-merged into the OUTER body
  *   `{input, model, action, parameters}`; arrays replace): `noise_schedule`, `cfg_rescale`, `qualityToggle`, `add_original_image`,
  *   `extra_noise_seed`, `skip_cfg_above_sigma`, per-character `characterPrompts[].{center,uc}` and `v4_prompt` /
@@ -30,12 +29,14 @@
  * (the persisted host image is deleted best effort). NovelAI keeps drawing an image we stopped waiting for (abort, timeout):
  * the queue stays closed until it settles (at most 60 s), so the next request does not run into the account lock.
  */
+import { applyNovelAIDirectorReferences } from "../../engine/core/asset-maid-core.js";
 import { formatAnimaFlatPrompt } from "../../engine/compose/provider-prompt.js";
 import {
   generationProviderFromLumiverse,
   isNovelAIMedium,
   novelAISamplingOptions,
   isNovelAIV5Model,
+  supportsV5References,
   normalizeNovelAIEffort,
   NOVELAI_V5_MEDIUM_MODEL,
   type NovelAISampling,
@@ -47,6 +48,7 @@ import {
   type RpcError,
 } from "../../shared/contract/index.js";
 import { fail, isAbortLike, RpcFailure, toRpcError } from "../rpc/errors.js";
+import { LAYOUT_FIELD, LAYOUT_NODE, layoutPayload, readLayout, type SceneLayout } from "../../shared/scene-layout.js";
 import type { ImageGenerateRequest, ImageGenerateResult, ImageService, ResolvedImageTarget, RunLog, SpindleHost } from "./types.js";
 import { abortError, asArray, asRecord, errorMessage, raceAbort, sleep, str, TtlCache } from "./util.js";
 
@@ -140,6 +142,26 @@ export function comfyWorkflowMaps(metadata: unknown, workflowId: unknown, field:
   return readComfyConfig(metadata, workflowId)?.field_mappings?.some((m) => m.mappedAs === field) === true;
 }
 
+/** Only a dedicated, mapped input opts in. Never repurpose init_image or a similarly named prompt field. */
+export function sceneLayoutKey(workflow: ComfyWorkflowConfig | null) {
+  const graph = workflow?.workflow_api_json ?? workflow?.workflow_json;
+  const matches = workflow?.field_mappings?.filter(m => m?.mappedAs === "custom" && m.fieldName === LAYOUT_FIELD
+    && asRecord(graph?.[m.nodeId]).class_type === LAYOUT_NODE
+    && typeof asRecord(asRecord(graph?.[m.nodeId]).inputs)[LAYOUT_FIELD] === "string");
+  return matches?.length === 1 ? matches[0]!.nodeId + ":" + LAYOUT_FIELD : undefined;
+}
+
+export function savedWorkflows(metadata: Record<string, unknown>): ImageConnectionSummary["workflows"] {
+  const activeId = str(metadata.comfyui_active_workflow_id);
+  return asArray(metadata.comfyui_workflows).flatMap(raw => {
+    const entry = asRecord(raw);
+    const id = str(entry.id);
+    if (!id) return [];
+    const workflow = readComfyConfig({ comfyui: entry.config });
+    return workflow ? [{ id, name: str(entry.name) || id, active: id === activeId, sceneLayout: !!sceneLayoutKey(workflow) }] : [];
+  });
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Parameter building (pure, exported for tests)
  * ---------------------------------------------------------------------------------------------- */
@@ -176,6 +198,7 @@ function parseOverride(value: unknown): Record<string, unknown> {
 }
 
 export interface BuiltImageRequest {
+  sceneLayout?: SceneLayout;
   /** Scene text when the workflow already supplies the same style prefix. */
   scenePrompt?: string;
   parameters: Record<string, unknown>;
@@ -244,11 +267,12 @@ export function buildNovelAIParameters(
   for (const key of ["workflow", "workflowFormat", "preserveImportedWorkflow", "workflow_id", "resolvedSourceImages", "denoise", "comfyui_field_values"]) delete parameters[key];
   if (characters.length) parameters.characterTags = characters.map((c) => ({ tags: c.prompt }));
 
-  // Director (character) reference: V4.5 only (AM yge / Out), never V5 (host skips it too).
+  // The host reference builder targets V4.5. V5 uses the 0.9.93.2 Gft wire format.
   const refs = o.characterReferences ?? [];
   let directorRefs = false;
-  if (refs.length) {
-    if (!is45 || target.isNovelAIV5) notes.push(`Character reference skipped: ${target.model} has no director reference.`);
+  const v5Refs = target.isNovelAIV5 && supportsV5References(target.model) && nai.v5ReferenceEnabled === true;
+  if (refs.length && !v5Refs) {
+    if (!is45 || target.isNovelAIV5) notes.push(`Character reference skipped: disabled or unavailable for ${target.model}.`);
     else {
       parameters.resolvedReferenceImages = refs.map((r) => ({ data: r.data.replace(/^data:[^;,]+;base64,/, ""), strength: clampNum(r.strength, 0, 1, 0.6), infoExtracted: 1, refType: r.type || "character" }));
       // Host: referenceFidelity is global; secondary strength = 1 - fidelity.
@@ -268,6 +292,11 @@ export function buildNovelAIParameters(
     extra_noise_seed: seedSource(),
     use_coords: false,
   };
+  if (v5Refs && refs.length) {
+    applyNovelAIDirectorReferences(inner, refs.map(({ data, type, strength, preferSameOutfit }) => ({
+      image: data.replace(/^data:[^;,]+;base64,/, ""), type, strength, preferSameOutfit,
+    })), true);
+  }
   if (structured) {
     const charCaptions = characters.map((c) => ({ char_caption: c.prompt, centers: [c.center] }));
     inner.characterPrompts = characters.map((c) => ({ prompt: c.prompt, uc: c.uc, center: c.center, enabled: true }));
@@ -340,7 +369,19 @@ export function buildComfyParameters(
   if (workflowId) parameters.workflow_id = workflowId;
   const workflow = readComfyConfig(connectionMetadata, workflowId);
   const snap = snapProfileSize(workflow, profile);
-  const scene: { scenePrompt?: string } = {};
+  const scene: { scenePrompt?: string; sceneLayout?: SceneLayout } = {};
+  const key = sceneLayoutKey(workflow);
+  if (key) {
+    const fields = asRecord(deepMerge({ ...asRecord(profile.comfyui_field_values) }, parameters.comfyui_field_values));
+    const layout = readLayout(request.comfy?.sceneLayout);
+    const ratio = (snap?.width ?? width) / (snap?.height ?? height);
+    if (layout && Math.abs((layout.width / layout.height) / ratio - 1) < 0.02) scene.sceneLayout = layout;
+    // The host gives per-node controls precedence. Clear stale overrides on EVERY pass, including plain rerolls.
+    const value = scene.sceneLayout ? layoutPayload(scene.sceneLayout) : "";
+    fields.custom = { ...asRecord(fields.custom), [key]: value };
+    if (fields.node_fields) fields.node_fields = { ...asRecord(fields.node_fields), [key]: value };
+    parameters.comfyui_field_values = fields;
+  }
   if (snap) {
     // Reference conditioning must never seed the latent or reuse a previous upload.
     delete parameters.resolvedSourceImages;
@@ -365,10 +406,16 @@ export function buildComfyParameters(
       const style = str(custom[key] ?? asRecord(node.inputs).prefix);
       if (!style) continue;
       const full = request.prompt.trim();
+      // A forced chat rating precedes the escaped style. Keep the rating but peel
+      // the matching style so its escaped eye emphasis cannot leak into the shot.
+      const rating = full.match(/^(?:nsfw|sfw), /i)?.[0] ?? "";
+      const body = full.slice(rating.length);
       for (const prefix of [style, style.replace(/(?<!\\)([()])/g, "\\$1")]) {
-        if (!full.startsWith(prefix + ", ")) continue;
-        const moment = full.slice(prefix.length + 2).trim();
-        if (moment) scene.scenePrompt = moment;
+        const rated = scene.sceneLayout && rating && body.startsWith(prefix + ", ");
+        const subject = rated ? body : full;
+        if (!subject.startsWith(prefix + ", ")) continue;
+        const moment = subject.slice(prefix.length + 2).trim();
+        if (moment) scene.scenePrompt = (rated ? rating : "") + moment;
         break;
       }
       // Restore exact LoRA filenames and weight syntax after Anima formatting.
@@ -377,8 +424,6 @@ export function buildComfyParameters(
         if (!entry.title?.startsWith("[Full] ") || !entry.text.trim()) continue;
         const raw = entry.text.trim();
         // Format the whole prefix together so shared tags are deduplicated the same way.
-        const rating = full.match(/^(?:nsfw|sfw), /i)?.[0] ?? "";
-        const body = full.slice(rating.length);
         const format = (positivePrefix: string) => formatAnimaFlatPrompt({
           positivePrefix, positivePrompt: "", negativePrompt: "", negativePrefix: "",
         }).positivePrompt;
@@ -393,11 +438,26 @@ export function buildComfyParameters(
         break;
       }
       if (replaced) break;
-      if (/\bno humans\b/i.test(scene.scenePrompt ?? full) && !Object.hasOwn(custom, key)) {
+      // The bundled portrait emphasis can turn the empty part of an SVG layout into an
+      // inset face. Respect explicit custom overrides and complete [Full] artist profiles.
+      if ((scene.sceneLayout || /\bno humans\b/i.test(scene.scenePrompt ?? full)) && !Object.hasOwn(custom, key)) {
         const background = style.replace("(precise eyes, defined pupils, crisp upper lashes, tiny catchlights:1.15), ", "");
         if (background !== style) fields.custom = { ...custom, [key]: background };
       }
       break;
+    }
+    if (scene.sceneLayout) {
+      for (const m of workflow?.field_mappings ?? []) {
+        if (m.mappedAs !== "custom" || m.fieldName !== "avoid") continue;
+        const node = asRecord(graph?.[m.nodeId]);
+        if (node.class_type !== "InlayMix3") continue;
+        const key = m.nodeId + ":avoid";
+        const custom = asRecord(fields.custom);
+        if (Object.hasOwn(custom, key)) continue;
+        const avoid = str(asRecord(node.inputs).avoid);
+        const singleView = "split screen, multiple views, collage, comic panels, inset, floating face, extra eyes, double exposure, border";
+        fields.custom = { ...custom, [key]: [avoid, singleView].filter(Boolean).join(", ") };
+      }
     }
     if (request.comfy?.sourceImage || !config.runtime.comfyuiCharacterReferenceEnabled) {
       const custom = { ...asRecord(fields.custom) };
@@ -446,7 +506,7 @@ export function isConcurrentLockError(error: unknown): boolean {
 function stripBase64ForRecord(value: unknown): unknown {
   if (typeof value === "string") {
     if (value.length > 2000 && /^[A-Za-z0-9+/=\s]+$/.test(value.slice(0, 200))) return `[base64 ${value.length} chars]`;
-    if (value.startsWith("{") && value.length > 2000) {
+    if (value.startsWith("{") && (value.length > 2000 || value.includes("director_reference_images"))) {
       try {
         return JSON.stringify(stripBase64ForRecord(JSON.parse(value)));
       } catch {
@@ -456,7 +516,7 @@ function stripBase64ForRecord(value: unknown): unknown {
     return value;
   }
   if (Array.isArray(value)) return value.map(stripBase64ForRecord);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripBase64ForRecord(v)]));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === "director_reference_images" && Array.isArray(v) ? v.map(() => "[reference]") : stripBase64ForRecord(v)]));
   return value;
 }
 
@@ -589,13 +649,13 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
         retryable: false,
       });
     const model = str(modelOverride) || config.image.model || info.model;
-    const previewSize = info.provider === "comfyui"
-      ? snapProfileSize(readComfyConfig(info.metadata, config.image.comfyuiWorkflowId), info.defaultParameters)
-      : undefined;
+    const workflow = info.provider === "comfyui" ? readComfyConfig(info.metadata, config.image.comfyuiWorkflowId) : null;
+    const previewSize = snapProfileSize(workflow, info.defaultParameters);
     return {
       connectionId: info.id,
       connectionName: info.name,
       ...(previewSize ? { previewSize } : {}),
+      ...(sceneLayoutKey(workflow) ? { sceneLayoutEnabled: true } : {}),
       lumiverseProvider: info.provider,
       generationProvider,
       promptCodec: promptCodecForProvider(generationProvider),
@@ -754,6 +814,7 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
         model: str(result.model) || target.model,
         mimeType: data?.mimeType ?? "image/png",
         sentParameters: stripBase64ForRecord(built.parameters) as Record<string, unknown>,
+        ...(built.sceneLayout ? { sceneLayout: built.sceneLayout } : {}),
         ...(built.sampling ? { sampling: built.sampling } : {}),
         attempts,
       };
@@ -781,7 +842,9 @@ export function createImageService(deps: ImageServiceDeps): ImageService {
           .map(toInfo)
           .map((c): ImageConnectionSummary => {
             const generationProvider = generationProviderFromLumiverse(c.provider);
-            return { id: c.id, name: c.name, provider: c.provider, model: c.model, isDefault: c.isDefault, generationProvider, promptCodec: generationProvider ? promptCodecForProvider(generationProvider) : null };
+            const workflows = c.provider === "comfyui" ? savedWorkflows(c.metadata) : undefined;
+            return { id: c.id, name: c.name, provider: c.provider, model: c.model, isDefault: c.isDefault, generationProvider,
+              promptCodec: generationProvider ? promptCodecForProvider(generationProvider) : null, ...(workflows?.length ? { workflows } : {}) };
           });
       } catch (error) {
         throw new RpcFailure({ code: "provider-error", message: `Could not list image connections: ${errorMessage(error)}` });

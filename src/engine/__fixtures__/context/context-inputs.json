@@ -516,7 +516,17 @@
       "comfyuiOutfitReferenceEnabled": false,
       "novelaiCallMode": "sequential",
       "novelaiParallelIntervalSec": 0,
-      "chatImageWidthPercent": 70
+      "chatImageWidthPercent": 70,
+      "comfyuiReferenceSettings": {
+       "referenceSelectionMode": "ai",
+       "autoCharacterUseBaseReference": true,
+       "autoOutfitUseBaseReference": true,
+       "outfitReferenceMode": "reference-image"
+      }
+     },
+     "gptReferenceSettings": {
+      "characterReferenceEnabled": false,
+      "multiCharacterReferenceEnabled": false
      }
     },
     "continuity": {
@@ -1465,7 +1475,17 @@
       "comfyuiOutfitReferenceEnabled": false,
       "novelaiCallMode": "sequential",
       "novelaiParallelIntervalSec": 0,
-      "chatImageWidthPercent": 70
+      "chatImageWidthPercent": 70,
+      "comfyuiReferenceSettings": {
+       "referenceSelectionMode": "ai",
+       "autoCharacterUseBaseReference": true,
+       "autoOutfitUseBaseReference": true,
+       "outfitReferenceMode": "reference-image"
+      }
+     },
+     "gptReferenceSettings": {
+      "characterReferenceEnabled": false,
+      "multiCharacterReferenceEnabled": false
      }
     },
     "continuity": {
@@ -2291,7 +2311,17 @@
       "comfyuiOutfitReferenceEnabled": false,
       "novelaiCallMode": "sequential",
       "novelaiParallelIntervalSec": 0,
-      "chatImageWidthPercent": 70
+      "chatImageWidthPercent": 70,
+      "comfyuiReferenceSettings": {
+       "referenceSelectionMode": "ai",
+       "autoCharacterUseBaseReference": true,
+       "autoOutfitUseBaseReference": true,
+       "outfitReferenceMode": "reference-image"
+      }
+     },
+     "gptReferenceSettings": {
+      "characterReferenceEnabled": false,
+      "multiCharacterReferenceEnabled": false
      }
     },
     "continuity": {

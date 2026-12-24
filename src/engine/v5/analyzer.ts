@@ -44,7 +44,6 @@ import {
   renderV5AnalyzerSystemInstruction as coreRenderV5AnalyzerSystemInstruction,
   buildV5InstructionModules as coreBuildV5InstructionModules,
   Rbt as planSplitBatchSizes,
-  DN as isAnalyzerPdfInputEnabled,
   Zr as trimText,
 } from "../core/asset-maid-core";
 import { getSharedV5RuleRuntime, type V5AnalyzerRequest, type V5ContinuitySnapshot, type V5RecoveryMode, type V5RuleRuntime } from "./runtime";
@@ -220,6 +219,8 @@ export function applyAnalysisToRunInput<T extends object>(runInput: T, analysis:
 
 /** Analyzer context (`o.analyzerInput.context`, pipeline spec §2.2). Only the fields read by V5 are typed. */
 export interface V5AnalyzerContext {
+  readonly preferredSlotNumbers?: readonly number[];
+  readonly referenceSelection?: { readonly names: readonly string[]; readonly instruction: string };
   readonly cacheSourceId: string;
   readonly scope: "paragraph-slot-illustration" | string;
   readonly candidateSlots: readonly { readonly slot_id: string; readonly slot_number: number; readonly before: string; readonly after: string; readonly actor_hints?: readonly string[] }[];
@@ -267,17 +268,14 @@ export interface V5SplitStage {
 export interface V5AnalyzerRequestInput {
   readonly context: V5AnalyzerContext;
   readonly continuitySnapshot?: V5ContinuitySnapshot | null;
-  /**
-   * Analysis LLM config; `provider` "ollama_local" / "ollama_cloud" switches to the slot-map envelope, provider
-   * "vertex_ai" with model "gemini-4-argon" selects the Argon response contract (see `argonContract`).
-   */
+  /** Ollama Cloud alone uses the slot-map envelope in 0.9.93.2. */
   readonly config?: { readonly provider?: string; readonly model?: string; readonly [key: string]: unknown };
   readonly userDirections?: V5UserDirections;
   readonly splitStage?: V5SplitStage;
   readonly runtime?: V5RuleRuntime;
-  /** Image parts of the run (revision images); only their presence matters here (Argon contract gate). */
+  /** Image parts of the run (revision images). */
   readonly imageParts?: readonly unknown[];
-  /** Revision direction of the run (Argon contract gate, default recovery mode). */
+  /** Revision direction of the run (default recovery mode). */
   readonly revisionDirection?: string;
 }
 
@@ -322,13 +320,7 @@ export interface V5AnalyzerRequestBuild {
    * paragraphs. `buildV5AnalyzerMessages(build)` uses it.
    */
   readonly splitStage?: V5SplitStage;
-  /**
-   * Gemini Argon contract (0.9.91 `c0e` `z`): config provider "vertex_ai" + model "gemini-4-argon", paragraph-slot scope,
-   * not the split initial stage, no image parts unless a revision direction is given, and no analyzer PDF input
-   * (`DN(config, "image-generation")`). The messages then carry the compact Argon response contract (`eyt_91`, split
-   * detail: `bwe_91` analysis policy); the structured output schema is unchanged.
-   */
-  readonly argonContract: boolean;
+  readonly preferredSlotNumbers?: readonly number[];
   /** Slot numbers `c0e` hands to response recovery: `context.candidateSlots[].slot_number` (split stages included). */
   readonly recoverySlotNumbers: readonly number[];
   /** A revision direction was given (recovery then preserves response membership, like split stages). */
@@ -357,7 +349,7 @@ export function buildV5AnalyzerRequest(input: V5AnalyzerRequestInput): V5Analyze
   const userDirections = input.userDirections ?? {};
   const provider = input.config?.provider;
   const u = buildV5ActorCandidates(context, snapshot) as unknown as V5CandidateBindings;
-  const slotMap = !splitStage && (provider === "ollama_local" || provider === "ollama_cloud");
+  const slotMap = !splitStage && provider === "ollama_cloud";
   const m = resolveV5ImageCount(context) as V5AnalyzerRequestBuild["imageCount"];
   const h = buildV5SceneSlots(context, u.candidateKeyByHint) as V5AnalyzerRequestBuild["scene"];
   const y = buildLayoutContinuity(snapshot, u) as readonly unknown[];
@@ -387,7 +379,19 @@ export function buildV5AnalyzerRequest(input: V5AnalyzerRequestInput): V5Analyze
     ...(h.slotHints ? { slotHints: h.slotHints } : {}),
     ...(slotMap ? { responseEnvelopeMode: "slot-map" } : {}),
   };
-  const request = runtime.buildAnalyzerRequest(requestContext, userDirections as Record<string, unknown>);
+  let request = runtime.buildAnalyzerRequest(requestContext, userDirections as Record<string, unknown>);
+  const selection = context.referenceSelection;
+  if (selection && splitStage?.phase !== "initial") {
+    const payload = (splitStage?.plan ? toDetailPhasePayload(request.payload, splitStage.plan) : request.payload) as Record<string, unknown>;
+    const names = new Set([payload.actor_candidates, payload.actor_candidate_overlay]
+      .flatMap(list => Array.isArray(list) ? list.map(actor => actor.name) : []));
+    const available = selection.names.filter(name => names.has(name));
+    if (available.length > 1) {
+      request = { ...request, payload: { ...request.payload, reference_candidate_names: available,
+        reference_selection_instruction: `For each illustration, set reference_name to one exact name from reference_candidate_names among the depicted actors, or an empty string if none are depicted. ${selection.instruction}`.trim(),
+      } };
+    }
+  }
   const slotNumbers =
     splitStage?.assignedSlots ?? (context.candidateSlots.length ? context.candidateSlots.map(({ slot_number }) => slot_number) : [0]);
   const schema = buildV5StructuredOutputSchema({
@@ -397,15 +401,7 @@ export function buildV5AnalyzerRequest(input: V5AnalyzerRequestInput): V5Analyze
   });
   const structuredOutputSchema =
     splitStage?.phase === "initial" ? toInitialPhaseSchema(schema) : splitStage?.phase === "detail" ? toDetailPhaseSchema(schema, splitStage.plan) : schema;
-  const config = input.config ?? {};
   const revision = !!trimText(input.revisionDirection);
-  const argonContract =
-    config.provider === "vertex_ai" &&
-    (config.model as string | undefined)?.trim().toLowerCase() === "gemini-4-argon" &&
-    context.scope === "paragraph-slot-illustration" &&
-    splitStage?.phase !== "initial" &&
-    (!input.imageParts?.length || revision) &&
-    !isAnalyzerPdfInputEnabled(config, "image-generation");
   return {
     runtime,
     candidates: u,
@@ -416,7 +412,7 @@ export function buildV5AnalyzerRequest(input: V5AnalyzerRequestInput): V5Analyze
     structuredOutputSchema,
     slotNumbers,
     ...(splitStage ? { splitStage } : {}),
-    argonContract,
+    ...(context.preferredSlotNumbers?.length ? { preferredSlotNumbers: context.preferredSlotNumbers } : {}),
     recoverySlotNumbers: context.candidateSlots.map(({ slot_number }) => slot_number),
     revision,
   };
@@ -457,8 +453,7 @@ export interface V5AnalyzerMessagesOptions {
   /** JEV roster snapshot of the run (`c0e` `_`); switches to the roster cache partition. */
   readonly rosterSnapshot?: unknown;
   readonly rosterDetail?: boolean;
-  /** Gemini Argon response contract (default when a build is passed: `build.argonContract`). */
-  readonly argonContract?: boolean;
+  readonly preferredSlotNumbers?: readonly number[];
 }
 
 /**
@@ -467,8 +462,8 @@ export interface V5AnalyzerMessagesOptions {
  * 0.9.91: the live input starts with `scene`; split stages add `slot_context` (initial: `scene` paragraph array +
  * index pairs) and phase contract v10 (`uwe_91`), namespace `...-split-<phase>-v11`; the cache partition carries a
  * `prefixPreparation` protocol (unsplit without images or with a revision: `Fq_91`; split without images/revision:
- * initial `myt_91`, detail `hyt_91`); with `argonContract` the response contract is the compact Argon form.
- * @param request `build` (recommended: its `splitStage` and `argonContract` are applied) or `build.request`.
+ * initial `myt_91`, detail `hyt_91`). 0.9.93.2 uses a shared contract across providers.
+ * @param request `build` (recommended: its split stage and preferred slots are applied) or `build.request`.
  * Original: `s0e` (buildV5AnalyzerMessages) 0.9.91 @163340.
  */
 export function buildV5AnalyzerMessages(request: V5AnalyzerRequest | V5AnalyzerRequestBuild, options: V5AnalyzerMessagesOptions = {}): V5AnalyzerMessages {
@@ -481,7 +476,7 @@ export function buildV5AnalyzerMessages(request: V5AnalyzerRequest | V5AnalyzerR
     options.splitStage ?? build?.splitStage,
     options.rosterSnapshot,
     options.rosterDetail ?? false,
-    options.argonContract ?? build?.argonContract ?? false,
+    options.preferredSlotNumbers ?? build?.preferredSlotNumbers,
   ) as V5AnalyzerMessages;
 }
 

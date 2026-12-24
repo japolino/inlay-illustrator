@@ -46,6 +46,10 @@ export interface ZoomSession {
   clearDraft(part: "prompts" | "coordinates" | "all"): Promise<void>;
   importViewed(what: "prompts" | "seed"): Promise<void>;
   regenerate(): Promise<void>;
+  reuseSceneLayout: boolean;
+  setReuseSceneLayout(value: boolean): void;
+  editedSceneLayout?: ZoomDetails["sceneLayout"];
+  setSceneLayoutEdit(scene: ZoomDetails["sceneLayout"]): void;
   deleteEntry(): Promise<void>;
   requestSlotDeletion(): Promise<void>;
   cancelSlotDeletion(): void;
@@ -66,6 +70,8 @@ export function useZoomSession(app: AppController, initial: ZoomTarget, onClose:
   const [slotDeletion, setSlotDeletion] = useState<SlotDeletionPreview | null>(null);
   const [slotDeleting, setSlotDeleting] = useState(false);
   const [regenJobId, setRegenJobId] = useState<string | null>(null);
+  const [skipLayoutFor, setSkipLayoutFor] = useState<string | null>(null);
+  const [sceneEdit, setSceneEdit] = useState<RegenerationOverrides["sceneLayoutEdit"]>();
   const request = useRef(0);
   const targetRef = useRef(target);
   targetRef.current = target;
@@ -181,6 +187,10 @@ export function useZoomSession(app: AppController, initial: ZoomTarget, onClose:
     items,
     busy,
     regenerating,
+    reuseSceneLayout: skipLayoutFor !== details?.entryId,
+    setReuseSceneLayout: (use) => setSkipLayoutFor(use ? null : details?.entryId ?? null),
+    editedSceneLayout: sceneEdit?.entryId === details?.entryId ? sceneEdit?.scene : undefined,
+    setSceneLayoutEdit: (scene) => setSceneEdit(scene && details?.sceneLayout ? { entryId: details.entryId, scene } : undefined),
     saveStatus,
     slotDeletion,
     slotDeleting,
@@ -247,7 +257,10 @@ export function useZoomSession(app: AppController, initial: ZoomTarget, onClose:
     async clearDraft(part) {
       const t = targetRef.current;
       const result = await run("draft", () => app.call("zoom.clearDraft", { chatId: t.chatId, slotId: t.slotId, part }), ZOOM_LABELS.saveDraftFailed);
-      if (result) setDetails(result);
+      if (result) {
+        setDetails(result);
+        if (part === "all") { setSceneEdit(undefined); setSkipLayoutFor(null); }
+      }
     },
     async importViewed(what) {
       if (!details) return;
@@ -259,6 +272,9 @@ export function useZoomSession(app: AppController, initial: ZoomTarget, onClose:
       if (!details || busy || regenerating) return;
       const overrides: RegenerationOverrides = {
         seedFixed: details.seedFixed,
+        ...(details.sceneLayout ? { useSceneLayout: skipLayoutFor !== details.entryId } : {}),
+        ...(details.sceneLayoutAvailable && skipLayoutFor !== details.entryId && sceneEdit?.entryId === details.entryId
+          ? { sceneLayoutEdit: sceneEdit } : {}),
         ...(details.seedFixed && details.seed ? { seed: details.seed } : {}),
         sizeId: details.sizeId,
         excludedCharacterIndexes: details.excludedCharacterIndexes

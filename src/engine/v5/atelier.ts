@@ -41,7 +41,7 @@ import {
   kbe,
   Kst,
   Ibe,
-  Sbe,
+  DOe_932 as Sbe,
   $st,
   Gb,
   Bst,

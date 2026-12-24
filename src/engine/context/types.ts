@@ -150,6 +150,7 @@ export interface ReplayGeneratedOutfit {
 
 /** `analyzerInput.context` (E1t @169706-169727). */
 export interface AnalyzerContext {
+  referenceSelection?: { names: string[]; instruction: string };
   cacheSourceId: string;
   splitAnalysis?: { totalCount: number; batchSize: number; retries: number; revision?: unknown };
   rosterSelectionEnabled?: boolean;

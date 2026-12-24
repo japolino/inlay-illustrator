@@ -155,6 +155,44 @@ describe("pipeline end to end over the real engine", () => {
     }
   }, 30000);
 
+  test.each(["v5", "disabled", "comfyui"])("reference dispatch follows the registered form and provider opt-in (%s)", async (mode) => {
+    setEngineEnv(seededEnv(17));
+    const form = { id: "form_default", label: "Default", gender: "male", humanlike: true, outfits: [],
+      basePromptGroups: { "hair.color": ["blue hair"] },
+      reference: { enabled: true, defaultAsset: { key: "test-ref", name: "blue.png", ext: "png" } } };
+    const fx = createPipelineFixture({ config: {
+      image: { provider: mode === "comfyui" ? "comfyui" : "novelai", model: mode === "comfyui" ? "anima" : "nai-diffusion-5-full", connectionId: "img-1" },
+      novelai: { v5ReferenceEnabled: mode === "v5", v5ReferenceType: "character", v5ReferenceStrength: 2.25, characterReferencePreferSameOutfit: true },
+      runtime: { generationAutoRetryCount: 0, comfyuiCharacterReferenceEnabled: true },
+      characterPrompt: { personaSettings: { selectedPersonaKey: "", sourceScopes: {}, profiles: {
+        "persona-1": { forms: { defaultFormId: "form_default", forms: [form] } },
+      } } },
+    } });
+    const reads: string[] = [];
+    fx.services.imageBytes.getAsset = async (asset) => {
+      reads.push(asset.key);
+      return { data: "QUJD", mimeType: "image/png" };
+    };
+    fx.llmReplies.push((request: LlmCompleteRequest) => scriptedV5Analyzer(request));
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(reads).toEqual(mode === "disabled" ? [] : ["test-ref"]);
+      const request = fx.imageRequests[0]!;
+      if (mode === "v5") expect(request.novelai?.characterReferences?.[0]).toMatchObject({
+        data: "QUJD", strength: 2.25, type: "character", preferSameOutfit: true,
+      });
+      else expect(request.novelai?.characterReferences).toBeUndefined();
+      if (mode === "comfyui") expect(request.comfy?.sourceImage?.data).toBe("QUJD");
+      else expect(request.comfy).toBeUndefined();
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  });
+
   test("chest other and the typed other-tags order reach the generated prompt through the engine compile", async () => {
     setEngineEnv(seededEnv(9));
     try {
@@ -220,7 +258,7 @@ describe("pipeline end to end over the real engine", () => {
     }
   }, 30000);
 
-  test("Gemini 4 Argon on a Vertex connection gets the compact response contract; any other target keeps the full one", async () => {
+  test("Asset Maid 0.9.93.2 sends freeform as text on Vertex and other connections", async () => {
     const freeformOf = async (target: { provider: string; model: string } | Error) => {
       setEngineEnv(seededEnv(9));
       try {
@@ -245,9 +283,9 @@ describe("pipeline end to end over the real engine", () => {
       }
     };
     expect(typeof (await freeformOf({ provider: "google_vertex", model: "gemini-4-argon" }))).toBe("string");
-    expect(typeof (await freeformOf({ provider: "google_vertex", model: "gemini-4-carbon" }))).toBe("object");
-    expect(typeof (await freeformOf({ provider: "openrouter", model: "google/gemini-4-argon" }))).toBe("object");
-    expect(typeof (await freeformOf(new Error("connection unreadable")))).toBe("object");
+    expect(typeof (await freeformOf({ provider: "google_vertex", model: "gemini-4-carbon" }))).toBe("string");
+    expect(typeof (await freeformOf({ provider: "openrouter", model: "google/gemini-4-argon" }))).toBe("string");
+    expect(typeof (await freeformOf(new Error("connection unreadable")))).toBe("string");
   }, 90000);
 
   test("Maid Atelier: a non-default active preset and a user directing guideline change the analyzer request; the AI selection history is kept", async () => {
@@ -353,6 +391,93 @@ describe("pipeline end to end over the real engine", () => {
         const data = fx.json.get("chats/chat-1/pipeline.json") as { records: Record<string, { positivePrompt: string }> };
         expect(Object.values(data.records).map(r => r.positivePrompt)).toContain(last.prompt);
       } else expect(last.prompt).toContain("kazehaya shouta");
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 30000);
+
+  test("scene maps follow their original slot through dispatch, zoom and optional regeneration", async () => {
+    setEngineEnv(seededEnv(20));
+    const fx = createPipelineFixture();
+    Object.assign(fx.config.value.image, { provider: "comfyui", model: "anima", connectionId: "scene-connection", comfyuiWorkflowId: "mapped" });
+    fx.config.value.runtime.comfyuiCharacterReferenceEnabled = true;
+    Object.assign(fx.config.value.jevConnection, { autoDirection: true, layoutByBeat: { impact: "firm" } });
+    const resolve = fx.services.images.resolveTarget.bind(fx.services.images);
+    fx.services.images.resolveTarget = async overrides => ({ ...await resolve(overrides), sceneLayoutEnabled: true, previewSize: { width: 1024, height: 576 } });
+    const generate = fx.services.images.generate.bind(fx.services.images);
+    fx.services.images.generate = async (request, options) => ({ ...await generate(request, options), sceneLayout: request.comfy?.sceneLayout });
+    (fx.services.host as any).decisions = {
+      evaluate: async () => ({ answers: { beat_0: { type: "choice", choice: "everyday" }, beat_1: { type: "choice", choice: "impact" } } }),
+    };
+    const storage = fx.services.storage;
+    await storage.saveChatImageGenerationSettings({ ...await storage.loadChatImageGenerationSettings(), countPolicy: fixedCountPolicy(2) });
+    fx.llmReplies.push((req: LlmCompleteRequest) => {
+      const result = JSON.parse(scriptedV5Analyzer(req));
+      result.illustrations.unshift({ ...result.illustrations[0], slot_number: 1 });
+      return JSON.stringify(result);
+    });
+    const frame = { view: "close-up", cast: "cropped sleeve", environment: "morning", objects: "pleated fabric",
+      actor: "hand grip", camera: "A cuff crosses the foreground.", location: "", pose: "Fingers bunch the fabric." };
+    const drawing = { vp: [510, 222], regions: [
+      { label: "hand", head: null, shapes: [["s", 22, "M100 410 L310 300"]] },
+      { label: "cuff", head: null, shapes: ["M310 275 L340 285 L310 330 Z"] },
+    ], contacts: [[0, 1, 310, 300, "hand grips cuff"] as [number, number, number, number, string]] };
+    fx.llmReplies.push({
+      0: { ...frame, layout: { ...drawing, contacts: [[0, 1, 600, 440, "impossible"]] } },
+      1: { ...frame, layout: drawing },
+    });
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(fx.llmRequests).toHaveLength(2);
+      expect(String(fx.llmRequests[1]!.messages[0]!.content)).toContain("SVG");
+      expect(fx.imageRequests).toHaveLength(2);
+      const a = fx.imageRequests[0]!, b = fx.imageRequests[1]!;
+      expect(a.prompt).toBe(b.prompt);
+      expect(a.comfy?.sceneLayout).toBeUndefined();
+      expect(b.comfy?.sceneLayout?.strength).toBe(1.25);
+      expect(b.comfy?.sceneLayout?.contacts).toEqual(drawing.contacts);
+      expect(b.prompt).not.toContain("M310");
+      const data = fx.json.get("chats/chat-1/pipeline.json") as { records: Record<string, { messageKey: string; slotId: string; entryId: string; sceneLayout?: unknown }> };
+      const record = Object.values(data.records).find(r => r.sceneLayout)!;
+      const zoom = await pipeline.getZoomDetails(CHAT_ID, record.slotId, record.entryId);
+      expect(zoom.sceneLayout).toEqual(b.comfy?.sceneLayout);
+      expect(zoom.sceneLayoutAvailable).toBe(true);
+      const source = { data: "c25hcA==", mimeType: "image/png" };
+      const reads: string[] = [];
+      fx.services.imageBytes.getAsset = async asset => { reads.push(asset.key); return source; };
+      Object.assign(record, { sceneReference: { connectionId: "scene-connection", workflowId: "mapped", role: "character",
+        asset: { name: "snap", key: "ch-ref", extension: "png" } } });
+      for (const [use, refs, sameConnection] of [[true, true, true], [false, true, true], [true, false, true], [true, true, false]] as const) {
+        fx.config.value.runtime.comfyuiCharacterReferenceEnabled = refs;
+        fx.config.value.image.connectionId = sameConnection ? "scene-connection" : "another";
+        const count = finished(fx).length;
+        await pipeline.regenerateSlot({ chatId: CHAT_ID, messageKey: record.messageKey, slotId: record.slotId,
+          entryId: record.entryId, overrides: { useSceneLayout: use } });
+        await waitFor(() => finished(fx).length > count, 6000);
+        expect(finished(fx).at(-1)!.error).toBeUndefined();
+        expect(fx.imageRequests.at(-1)!.comfy?.sceneLayout).toEqual(use ? zoom.sceneLayout : undefined);
+        expect(fx.imageRequests.at(-1)!.comfy?.sourceImage).toEqual(refs && sameConnection ? source : undefined);
+      }
+      expect(reads).toEqual(["ch-ref", "ch-ref"]);
+      const edited = { ...zoom.sceneLayout!, strength: 0.64, vp: [540,234] as [number,number] };
+      const count = finished(fx).length;
+      await pipeline.regenerateSlot({ chatId: CHAT_ID, messageKey: record.messageKey, slotId: record.slotId,
+        entryId: record.entryId, overrides: { sceneLayoutEdit: { entryId: record.entryId, scene: edited } } });
+      await waitFor(() => finished(fx).length > count, 6000);
+      expect(finished(fx).at(-1)!.error).toBeUndefined();
+      expect(fx.imageRequests.at(-1)!.comfy?.sceneLayout).toEqual(edited);
+      expect((await pipeline.getZoomDetails(CHAT_ID, record.slotId, record.entryId)).sceneLayout).toEqual(zoom.sceneLayout);
+      const sent = fx.imageRequests.length;
+      await pipeline.regenerateSlot({ chatId: CHAT_ID, messageKey: record.messageKey, slotId: record.slotId,
+        entryId: record.entryId, overrides: { sceneLayoutEdit: { entryId: "wrong-entry", scene: edited } } });
+      await waitFor(() => finished(fx).length > count + 1, 6000);
+      expect(finished(fx).at(-1)!.error?.message).toContain("no longer matches the selected image");
+      expect(fx.imageRequests).toHaveLength(sent);
+      expect(fx.llmRequests).toHaveLength(2);
     } finally {
       pipeline.dispose();
       setEngineEnv(null);
@@ -554,6 +679,12 @@ describe("pipeline end to end over the real engine", () => {
           runtime: { generationAutoRetryCount: 0 },
         },
       });
+      // 0.9.93.2 accepts the active persona locally. A registered non-persona
+      // candidate is required for a real JEV question and running progress.
+      await fx.services.storage.updateCharacterDocument("char-1", (doc) => ({
+        ...doc,
+        customCharacters: [{ id: "character_alice", title: "Alice", recognitionKeys: ["Alice"], appearanceDescription: "Silver hair" }],
+      }));
       (fx.services.host as any).decisions = {
         async evaluate(input: { model?: string; questions?: Record<string, unknown> }) {
           return { model: input.model ?? "jev-latest", answers: Object.fromEntries(Object.keys(input.questions ?? {}).map((k) => [k, { type: "noul", noul: 0.95 }])), latencyMs: 1 };
