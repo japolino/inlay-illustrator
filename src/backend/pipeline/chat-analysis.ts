@@ -97,6 +97,7 @@ import { cleanMessageContent, messageSlots, stripForInterceptor } from "./markup
 import { cleanInlayText } from "../inlay-content.js";
 import { createAnimaDirector } from "./anima-director.js";
 import { chatLimits, estimateChatInput } from "./chat-budget.js";
+import { chatArtContract, prepareChatArt, startChatArt, type ChatArt } from "./novelai-stream.js";
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
@@ -203,6 +204,7 @@ export interface ActiveChatAnalysisTurn {
   runtime: Rec;
   analysisConfig: unknown;
   contract: ChatAnalysisContract;
+  chatArt?: ChatArt;
   detectors: NativeAssetDetector[];
   sourceWithCustom: CharacterSource | null;
   imageTarget: ResolvedImageTarget;
@@ -238,6 +240,7 @@ export type SettleReplyResult =
   | {
       status: "settled";
       scopeKey: string;
+      chatArt?: ChatArt;
       analysis: { raw: unknown; snapshot: unknown };
       batch?: StreamingImageBatchLike;
       previewImageIds: Set<string>;
@@ -543,9 +546,20 @@ export function createChatAnalysisManager(deps: {
 
       const raw = turn.contract.combine(parsed.blocks, turn.previous?.analysis);
       const illustrations = filterContinuationIllustrations(raw.illustrations, newPositions(turn.previous, parsed.blocks));
-      const combined = { ...raw, illustrations };
       if (!illustrations.length) return;
 
+      const art = turn.chatArt && await prepareChatArt(
+        services, turn.chatArt, { raw: { ...raw, illustrations }, snapshot: turn.contract.snapshot },
+        turn.contractInput.context, {
+          slots: parsed.slots, config: turn.config, signal,
+          assertTarget: async () => {
+            signal.throwIfAborted();
+            turn.controller.signal.throwIfAborted();
+          },
+        }, turn.imageTarget,
+      );
+      if (!batch.accepting || signal.aborted) return;
+      const combined = art ? art.raw as typeof raw : { ...raw, illustrations };
       const hasProposals = !!(combined.generated_actor_proposals || combined.generated_outfit_proposals);
       const previewConfig = { value: jsonClone(turn.runtime) as Rec };
       let auto: Awaited<ReturnType<typeof openAutoGeneration>> | null = null;
@@ -568,6 +582,7 @@ export function createChatAnalysisManager(deps: {
                       streaming: { batch, preview: true },
                       outfitTagsOnly: !auto!.imagesAvailable || resolveOutfitCreationMode(previewConfig.value as unknown as AssetMaidConfig) === "tags-only",
                     });
+                    art?.direction.identities?.prepared?.(prepared);
                     const cp = rec(previewConfig.value.characterPrompt);
                     previewConfig.value = {
                       ...previewConfig.value,
@@ -599,7 +614,7 @@ export function createChatAnalysisManager(deps: {
           if (!batch.accepting || signal.aborted || turn.controller.signal.aborted) break;
           const targetSlot = parsed.slots[illustrations[q - 1]!.slot_number];
           if (q < illustrations.length && (!targetSlot || batch.has(`slot:${targetSlot.slotId}`))) continue;
-          const slice = q === illustrations.length ? combined : { ...combined, illustrations: illustrations.slice(0, q) };
+          const slice = q === illustrations.length ? combined : { ...combined, illustrations: combined.illustrations.slice(0, q) };
           const candidateSlots = parsed.slots.map((slot) => ({
             slot_id: slot.slotId,
             slot_number: slot.index,
@@ -611,6 +626,7 @@ export function createChatAnalysisManager(deps: {
 
           const engineInput: Rec = {
             chatAnalysis: { raw: slice, snapshot: turn.contract.snapshot },
+            ...(art && { artDirection: art.direction, refineNovelAI: art.refine }),
             streamingImages: {
               batch,
               preview: true,
@@ -763,6 +779,7 @@ export function createChatAnalysisManager(deps: {
           }
         }
       } finally {
+        art?.refine?.close();
         auto?.dispose();
       }
     });
@@ -945,7 +962,12 @@ export function createChatAnalysisManager(deps: {
         };
 
         const contract = buildV5ChatAnalysisContract(v5Runtime, contractInput);
-        const { specification, turn: turnPrompt } = renderV5ChatAnalysisPrompt(contract);
+        const chatArt = engineProvider === "novelai" && !contract.comic
+          ? startChatArt(config, imageTarget, rec(userDirections).scenePresetId, primaryDoc?.characterPrompt.selectedArtistId)
+          : undefined;
+        const { specification, turn: turnPrompt } = renderV5ChatAnalysisPrompt(
+          chatArt ? chatArtContract(contract, chatArt, contractInput.context, requestMessages) : contract,
+        );
 
         // Exact AM K4t.inject placement:
         // - specification before first non-system message
@@ -1040,6 +1062,7 @@ export function createChatAnalysisManager(deps: {
           runtime,
           analysisConfig: runtime,
           contract,
+          chatArt,
           detectors,
           sourceWithCustom,
           imageTarget,
@@ -1283,6 +1306,7 @@ export function createChatAnalysisManager(deps: {
       return {
         status: "settled",
         scopeKey: `stream:${turn.generationId}`,
+        chatArt: turn.chatArt,
         analysis: { raw: finalRaw, snapshot: turn.contract.snapshot },
         ...(activeBatch ? { batch: activeBatch } : {}),
         previewImageIds: turn.previewImageIds,

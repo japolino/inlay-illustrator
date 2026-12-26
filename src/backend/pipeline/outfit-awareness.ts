@@ -511,7 +511,7 @@ export function repairOutfitProposals(reply: Rec, payload: Rec): OutfitProposalR
 }
 
 /** The JSON object of a V5 analyzer request's last user message (flat messages), or null. */
-function readV5Payload(messages: readonly Message[]): Rec | null {
+export function readV5Payload(messages: readonly Message[]): Rec | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i]!;
     if (m.role !== "user") continue;

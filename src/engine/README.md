@@ -10,10 +10,14 @@ the NSFW prefix (replaced by a per-source fixed rating). The port follows: there
 
 ## How the port is built (read this first)
 
-- `core/asset-maid-core.ts` is **generated**. It is a verbatim slice of the ORIGINAL AM 0.9.94 bundle, made by
+- `core/asset-maid-core.ts` is **generated**. It is extracted from the original AM 0.9.94 bundle, made by
   `core/tooling/slice.mjs` (acorn + eslint-scope) with `core/tooling/slice-config.json`. The slicer emits the full
   top-level dependency closure of the roots in original order (2102 units), including the data literals (`Gl`, `Od`,
-  `nw`, prompt texts). Algorithms, prompt texts and data tables are byte-identical by construction.
+  `nw`, prompt texts). Prompt texts and data tables are byte-identical by construction.
+- An optional `onSplitItemReady` observer can see an unhandled split projection just before the queue receives it.
+  The V5 art direction option uses that moment to prepare up to two group compositions. The observer leaves the
+  upstream queue, rendering order, randomness, continuity and persistence decisions to Asset Maid.
+- The shared character validator handles a colon inside a parenthesized series qualifier. The slicers verify the exact identity branch in each generated core. All other catalog fields use the upstream validator.
 - **Names are the 0.9.90 names.** Upstream's minifier renames everything in each release, so a new bundle is first
   rewritten to the names the port already uses (`0.9.94.n90.p120.js`); new units use `_91`, `_932`, or `_94` suffixes
   when its own name was taken (`uwe_91`, `byt_91`, `s5e_94`). Units upstream did not touch keep their earlier text. The whole

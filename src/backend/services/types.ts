@@ -334,6 +334,8 @@ export interface ImageBytesService {
   getAsset(asset: AssetRef, options?: { signal?: AbortSignal }): Promise<ImageBytes>;
   /** JSON of a same-origin REST endpoint through the frontend (e.g. `/api/v1/characters/<id>/gallery`). */
   getJson<T = unknown>(url: string, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<T>;
+  /** Public NovelAI V5 autocomplete. Queries are restricted to short identity terms. */
+  suggestNovelAITags(model: string, term: string, signal?: AbortSignal): Promise<readonly string[]>;
   /** Feed frontend messages; true when consumed (fetch-bridge response). */
   acceptFrontendMessage(message: Record<string, unknown>): boolean;
 }

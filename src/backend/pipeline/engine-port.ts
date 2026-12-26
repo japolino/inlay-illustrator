@@ -17,6 +17,8 @@ import type { BackendServices } from "../services/types.js";
 import { createComfyReferencePreparer, createImageProviderAdapters, ProviderRunRegistry, type ProviderRunContext } from "./providers.js";
 import { OutfitIndexRegistry, withOutfitAwareness, type RunOutfitIndex } from "./outfit-awareness.js";
 import { FormWatchRegistry, withFormAwareness, type RunFormWatch } from "./form-awareness.js";
+import { directIllustrations } from "./novelai-composition.js";
+import { withArtDirection, type ArtDirection } from "./novelai-direction.js";
 import { repairBatchItems } from "./outfit-visibility.js";
 
 export type { OrchestratorRunInputLike, OrchestratorRunResult } from "../../engine/index.js";
@@ -94,6 +96,8 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
   const outfitRuns = new OutfitIndexRegistry();
   // Form state of the runs in flight (form-awareness.ts): read by the analyzer wrapper.
   const formRuns = new FormWatchRegistry();
+  // Match each response to its session without changing the analyzer cache key.
+  const artRuns = new Map<string, ArtDirection>();
   const repairItems = (input: Record<string, unknown>, items: readonly unknown[]): unknown[] => {
     try {
       if (typeof input.onBatchPlanned === "function") input.onBatchPlanned(items);
@@ -115,7 +119,7 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
     const engine = (options.createEngine ?? createAssetMaidEngine)({
       analyzerClient: withFormAwareness(
         withOutfitAwareness(
-          services.llm.analyzerClient({ purpose: "analyzer" }),
+          withArtDirection(services.llm.analyzerClient({ purpose: "analyzer" }), artRuns),
           outfitRuns,
           (n) => services.log.append("info", "pipeline", `Analyzer request: outfit parts of ${n} registered outfit(s) added.`),
           (repairs) =>
@@ -146,6 +150,11 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
       onAnalyzerDiagnostic: (event) => options.onAnalyzerDiagnostic?.(event),
       prepareBatchItems(input, items) {
         const repaired = repairItems(input, items);
+        const direction = input.artDirection as ArtDirection | undefined;
+        if (direction) {
+          const illustrated = directIllustrations(direction, repaired, (message) => services.log.append("info", "pipeline", message));
+          return typeof input.refineNovelAI === "function" ? input.refineNovelAI(illustrated) : illustrated;
+        }
         return typeof input.directAnimaBatch === "function" ? input.directAnimaBatch(repaired) : repaired;
       },
     });
@@ -164,6 +173,8 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
       const releaseOutfits = outfitIndex ? outfitRuns.register(outfitIndex) : undefined;
       const formWatch = (input as { formWatch?: RunFormWatch }).formWatch;
       const releaseForms = formWatch ? formRuns.register(formWatch) : undefined;
+      const direction = input.artDirection as ArtDirection | undefined;
+      let artKey = "";
       // JEV roster progress and retry errors only update the generation session (AM setPhase(..., {jevSelection}),
       // {imageRetry, retryErrors}, {splitAnalysis}); they emit no run event. Forward each change of this run's session.
       const sessions = engine.parts.sessions as { subscribe(listener: () => void): () => void };
@@ -190,7 +201,14 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
           ...input,
           ...(context.analysisConfig !== undefined && !input.prepareAnalysis ? { prepareAnalysis: () => preparedAnalysisFor(engine, context.analysisConfig) } : {}),
           onEvent: (e: Record<string, unknown>) => {
-            if (e?.session) session = e.session as typeof session;
+            if (e?.session) {
+              session = e.session as typeof session;
+              const id = (e.session as { sessionId?: string }).sessionId;
+              if (direction && id && !artKey) {
+                artKey = id;
+                artRuns.set(id, direction);
+              }
+            }
             onEvent?.(e);
           },
           generationProviderForImage: () => ref,
@@ -199,6 +217,7 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
         unsubscribe();
         releaseOutfits?.();
         releaseForms?.();
+        if (artKey) artRuns.delete(artKey);
         registry.release(runId, context);
         if (!registry.resolve({ providerRef: ref })) runConfigs.delete(ref.queueScopeKey);
       }

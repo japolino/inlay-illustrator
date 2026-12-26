@@ -392,6 +392,7 @@ export function createFakeServices(overrides: FakeServicesOverrides = {}): FakeS
     async getJson<T>() {
       return [] as unknown as T;
     },
+    async suggestNovelAITags() { return []; },
     acceptFrontendMessage() {
       return false;
     },

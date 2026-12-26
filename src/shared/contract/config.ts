@@ -425,6 +425,14 @@ export interface NovelAISettings {
   characterReferenceType: CharacterReferenceType;
   /** Separate opt-in so existing V4.5 profiles never silently enable V5 uploads. */
   v5ReferenceEnabled?: boolean;
+  /** Optional illustration direction, limited to V5 image generation. */
+  artDirection?: boolean;
+  /** Share the nearby turn as continuity evidence with the selected V5 planner. */
+  artDirectionContext?: boolean;
+  /** Let the same planner recompose multi-actor shots after the cast is assembled. */
+  artDirectionRefine?: boolean;
+  /** Verify inferred published character identities against NovelAI V5 autocomplete. */
+  artDirectionIdentity?: boolean;
   v5ReferenceType?: V5ReferenceType;
   v5ReferenceStrength?: number;
   characterReferencePreferSameOutfit?: boolean;
@@ -889,6 +897,10 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
     useCoords: bool(n.useCoords, d.useCoords),
     useOrder: bool(n.useOrder, d.useOrder),
     characterReferenceEnabled: n.characterReferenceEnabled === true,
+    ...(typeof n.artDirectionContext === "boolean" ? { artDirectionContext: n.artDirectionContext } : {}),
+    ...(typeof n.artDirectionRefine === "boolean" ? { artDirectionRefine: n.artDirectionRefine } : {}),
+    ...(typeof n.artDirectionIdentity === "boolean" ? { artDirectionIdentity: n.artDirectionIdentity } : {}),
+    ...(typeof n.artDirection === "boolean" ? { artDirection: n.artDirection } : {}),
     ...(typeof n.v5ReferenceEnabled === "boolean" ? { v5ReferenceEnabled: n.v5ReferenceEnabled } : {}),
     ...(n.v5ReferenceType !== undefined ? { v5ReferenceType: oneOf(n.v5ReferenceType, V5_REFERENCE_TYPES, "character") } : {}),
     ...(n.v5ReferenceStrength !== undefined ? { v5ReferenceStrength: clampNumber(n.v5ReferenceStrength, 0.6, 0, 5) } : {}),

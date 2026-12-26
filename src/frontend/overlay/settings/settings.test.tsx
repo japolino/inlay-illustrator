@@ -364,10 +364,37 @@ describe("settings pages (DOM)", () => {
     controller.destroy();
   });
 
+  test("image model: art direction and its optional disclosures save independently", async () => {
+    const { mock, controller } = await openSettings("image-model", (m) => { m.db.config.image.model = "nai-diffusion-5-full"; });
+    try {
+      const toggle = async (name: string) => (await until(() => doc.querySelector('[role="checkbox"][aria-label="' + name + '"]'))) as HTMLButtonElement;
+      const art = await toggle("Art direction");
+      expect(art.getAttribute("aria-checked")).toBe("false");
+      expect(doc.querySelector('[aria-label="Refine group scenes"]')).toBeNull();
+      art.click();
+      await until(() => mock.db.config.novelai.artDirection === true);
+      (await toggle("Refine group scenes")).click();
+      await until(() => mock.db.config.novelai.artDirectionRefine === true);
+      expect(mock.db.config.novelai.artDirectionContext).toBeUndefined();
+      expect(mock.db.config.novelai.artDirectionIdentity).toBeUndefined();
+      (await toggle("Verify character tags")).click();
+      await until(() => mock.db.config.novelai.artDirectionIdentity === true);
+      (await toggle("Include nearby chat context")).click();
+      await until(() => mock.db.config.novelai.artDirectionContext === true);
+      (await toggle("Art direction")).click();
+      await until(() => mock.db.config.novelai.artDirection === false);
+      expect(doc.querySelector('[aria-label="Refine group scenes"]')).toBeNull();
+      expect(doc.querySelector('[aria-label="Verify character tags"]')).toBeNull();
+    } finally {
+      controller.destroy();
+    }
+  });
+
   test("image model: no effort choice outside V5 Full", async () => {
     const { controller } = await openSettings("image-model", (m) => { m.db.config.image.model = "nai-diffusion-4-5-full"; });
     await until(() => doc.querySelector('[aria-label="Image generation model"]'));
     expect(doc.querySelector('[aria-label="NovelAI V5 effort"]')).toBeNull();
+    expect(doc.querySelector('[aria-label="Art direction"]')).toBeNull();
     controller.destroy();
   });
 

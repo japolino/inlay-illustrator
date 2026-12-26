@@ -35,6 +35,14 @@ import { UNLIMITED_IMAGE_COUNT } from "./chat.js";
 type AnyRec = Record<string, any>;
 
 describe("config defaults", () => {
+  test("NovelAI art direction is opt-in and its options round-trip in the model settings", () => {
+    const options = { artDirection: true, artDirectionContext: true, artDirectionRefine: false };
+    const config = normalizeConfig({ novelai: options });
+    expect(mergeStoredConfig(splitConfigForStorage(config)).novelai).toMatchObject(options);
+    expect(normalizeConfig({ novelai: { artDirection: "false", artDirectionRefine: 1 } }).novelai).toEqual(DEFAULT_CONFIG.novelai);
+    expect(DEFAULT_CONFIG.novelai.artDirection).toBeUndefined();
+  });
+
   test("normalize({}) equals DEFAULT_CONFIG and is idempotent", () => {
     const c = normalizeConfig({});
     expect(c).toEqual(createDefaultConfig());

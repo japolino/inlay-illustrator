@@ -17,6 +17,9 @@ import {
   CROP_ASSET_NAME_PREFIX,
   FETCH_BRIDGE_REQUEST,
   FETCH_BRIDGE_RESPONSE,
+  NAI_TAGS_REQUEST,
+  validTagQuery,
+  type NovelAITagsRequest,
   imageIdFromResultUrl,
   isAllowedBridgeUrl,
   normalizeAssetRef,
@@ -93,6 +96,7 @@ export function imageIdFromUrl(url: string): string | null {
 export function createImageBytesService(deps: ImageBytesServiceDeps): ImageBytesService & { pendingCount(): number } {
   const { host, userId } = deps;
   const pending = new Map<string, Pending>();
+  const suggestions = new Map<string, { expires: number; values: string[] }>();
   const newId = deps.createRequestId ?? (() => globalThis.crypto.randomUUID());
 
   function finish(requestId: string): Pending | null {
@@ -106,6 +110,11 @@ export function createImageBytesService(deps: ImageBytesServiceDeps): ImageBytes
 
   function requestJson(url: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<unknown> {
     if (!isAllowedBridgeUrl(url)) fail("bad-request", `Only same-origin /api/ URLs can be fetched (got "${String(url).slice(0, 120)}").`, { detailCode: "FETCH_BRIDGE_URL" });
+    return bridge({ type: FETCH_BRIDGE_REQUEST, url }, options);
+  }
+
+  function bridge(request: Omit<FetchBridgeRequest, "requestId"> | Omit<NovelAITagsRequest, "requestId">,
+                  options: { signal?: AbortSignal; timeoutMs?: number }): Promise<unknown> {
     if (options.signal?.aborted) return Promise.reject(abortError(options.signal.reason));
     const requestId = newId();
     const timeoutMs = options.timeoutMs ?? deps.timeoutMs ?? FETCH_BRIDGE_TIMEOUT_MS;
@@ -124,7 +133,7 @@ export function createImageBytesService(deps: ImageBytesServiceDeps): ImageBytes
       }
       pending.set(requestId, entry);
     });
-    const message: FetchBridgeRequest = { type: FETCH_BRIDGE_REQUEST, requestId, url };
+    const message = { ...request, requestId };
     try {
       host.sendToFrontend(message, userId);
     } catch (error) {
@@ -206,6 +215,23 @@ export function createImageBytesService(deps: ImageBytesServiceDeps): ImageBytes
 
     async getJson<T = unknown>(url: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
       return (await requestJson(url, options)) as T;
+    },
+
+    async suggestNovelAITags(model: string, term: string, signal?: AbortSignal) {
+      throwIfAborted(signal);
+      if (!validTagQuery(model, term)) fail("bad-request", "Invalid NovelAI character lookup.");
+      // Per-user service, bounded in-memory cache of suggestions, never a name-to-identity map.
+      const key = model + "/" + term;
+      const hit = suggestions.get(key);
+      if (hit && hit.expires > Date.now()) return hit.values.slice();
+      const result = await bridge({ type: NAI_TAGS_REQUEST, model, term }, { signal, timeoutMs: 5000 });
+      if (!Array.isArray(result)) throw new Error("Invalid NovelAI suggestion list.");
+      const values = result.slice(0, 24).filter((v): v is string => typeof v === "string" && v.length <= 128);
+      if (values.length) {
+        if (suggestions.size >= 192) suggestions.delete(suggestions.keys().next().value!);
+        suggestions.set(key, { expires: Date.now() + 30 * 60_000, values });
+      }
+      return values.slice();
     },
 
     acceptFrontendMessage(message: Record<string, unknown>): boolean {

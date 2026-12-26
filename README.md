@@ -59,6 +59,14 @@ an image appears above it and follows the bottom if you were already there. On r
 boundaries the preview may appear at the end. The finished reply reuses matching previews. Cancelling removes
 temporary images.
 
+## NovelAI V5 character tags and art direction
+
+Inlay keeps character tags with a series qualifier such as `(re:zero)` by default. No lookup is required.
+For optional shot composition, open **Settings → Image model → Art direction**. It works with Simultaneous,
+Auto and Manual. Character verification, group framing and nearby chat context each have their own switch.
+All four switches start off. See [NovelAI V5 art direction](docs/novelai-art-direction.md) for examples,
+extra planner calls and the information sent to NovelAI autocomplete.
+
 ## Open the workspace
 
 - Drawer tab **Inlay Illustrator** → **Open Inlay Illustrator**.

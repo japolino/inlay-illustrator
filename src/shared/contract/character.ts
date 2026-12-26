@@ -4,6 +4,7 @@
  * (`go` 25068, `Qs` 11683, `Si` 11746, `wTe` 31761, `kP`/`vw` 88539, `Ja` 24493, `Aa` 24565, `FP` 94880, `Kje` 20722 ...).
  * Pure functions only. Line numbers refer to AssetMaid.pretty.js.
  */
+import { inlayCharacterTags } from "../character-tags.js";
 import appearanceCatalogJson from "./data/appearance-catalog.json" with { type: "json" };
 import appearanceUiJson from "./data/appearance-ui.json" with { type: "json" };
 import defaultPresetsJson from "./data/default-presets.json" with { type: "json" };
@@ -361,7 +362,8 @@ function groupApplies(item: { genders?: string[]; evidence_modes?: string[] }, g
   return (!gender || !item.genders?.length || item.genders.includes(gender)) && (!mode || !item.evidence_modes?.length || item.evidence_modes.includes(mode));
 }
 function normalizeGroupValues(group: AppearanceCatalogGroup, value: unknown, gender: string | undefined, mode: string | undefined, fragments: boolean, limit: boolean): string[] {
-  const values = fragments ? splitPromptFragments(value) : splitCatalogTags(value);
+  const values = fragments ? splitPromptFragments(value)
+    : group.id === "identity.character_tag" ? inlayCharacterTags(value, splitCatalogTags) : splitCatalogTags(value);
   if (fragments) return values;
   if (group.mode === "freeform") return limit ? values.slice(0, groupLimit(group)) : values;
   const byTag = new Map<string, AppearanceCatalogOption>();

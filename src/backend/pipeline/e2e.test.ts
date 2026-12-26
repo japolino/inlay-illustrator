@@ -249,6 +249,40 @@ describe("pipeline end to end over the real engine", () => {
     }
   }, 12000);
 
+  test("V5 identity check repairs an unverified spelling before AM saves and renders the new profile", async () => {
+    setEngineEnv(seededEnv(51));
+    const fx = createPipelineFixture({
+      config: {
+        image: { provider: "novelai", model: "nai-diffusion-5-full", connectionId: "img-1" },
+        novelai: { analysisProfile: "v5-hybrid", artDirection: true, artDirectionIdentity: true },
+        runtime: { generationAutoRetryCount: 0 },
+      },
+    });
+    const tag = "hana (re:zero)";
+    fx.services.imageBytes.suggestNovelAITags = async () => ["hana (other)", tag];
+    fx.llmReplies.push((request: LlmCompleteRequest) => {
+      const scripted = JSON.parse(scriptedFreeCharacterAnalyzer(request));
+      scripted.generated_actor_proposals[0].profile.basePromptGroups["identity.character_tag"] = ["unverified spelling"];
+      return scripted;
+    }, { cast: [{ id: 1, name: "Hana", tag: "hana (re:zero)", series: "re:zero" }] });
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.result).toBe("completed");
+      expect(fx.llmRequests.map((r) => r.purpose)).toContain("character-identification");
+      const doc = fx.documents.get("char-1")!;
+      const form = doc.characterPrompt.characterForms[doc.customCharacters[0]!.id]!.forms[0]!;
+      expect(form.basePromptGroups["identity.character_tag"]).toEqual([tag]);
+      expect(form.basePromptGroups["hair.color"]).toEqual(["red hair"]);
+      expect(fx.imageRequests[0]!.novelai?.characters?.[0]?.prompt).toContain(tag);
+      expect(fx.imageRequests).toHaveLength(1);
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 30000);
+
   test("V5 free character generation persists the generated character into the character document", async () => {
     setEngineEnv(seededEnv(5));
     try {
@@ -353,6 +387,100 @@ describe("pipeline end to end over the real engine", () => {
     }
   }, 30000);
 
+  test("the split observer sees exactly the queued projections and never charges for solo frames", async () => {
+    setEngineEnv(seededEnv(55));
+    const fx = createPipelineFixture({
+      config: {
+        image: { provider: "novelai", model: "nai-diffusion-5-full", connectionId: "img-1" },
+        novelai: { analysisProfile: "v5-hybrid", artDirection: true, artDirectionRefine: true },
+        runtime: { generationAutoRetryCount: 0 },
+      },
+    });
+    await fx.services.storage.saveChatImageGenerationSettings({
+      ...await fx.services.storage.loadChatImageGenerationSettings(),
+      analysisMode: "split", splitAnalysis: { totalCount: 2, batchSize: 1 }, countPolicy: fixedCountPolicy(2),
+    });
+    const seen: number[] = [];
+    const captions = ["A hand reaches through the gate.", "A sleeve catches on the latch."];
+    const { createEnginePort } = await import("./engine-port.js");
+    const engine = createEnginePort(fx.services);
+    const run = engine.run.bind(engine);
+    engine.run = (input, context, config) => {
+      const observe = input.onSplitItemReady;
+      if (typeof observe !== "function") throw new Error("Missing split observer");
+      return run({
+        ...input,
+        onSplitItemReady(item: { decision: { slot_number: number }; promptView: { characters: unknown[] } }, session: AbortSignal, batch: AbortSignal) {
+          if (!session.aborted && !batch.aborted && item.promptView.characters.length === 1) seen.push(item.decision.slot_number);
+          observe(item, session, batch);
+        },
+      }, context, config);
+    };
+    const reply = (request: LlmCompleteRequest) => {
+      const content = request.messages.at(-1)!.content;
+      const text = typeof content === "string" ? content : content.map((p) => p.type === "text" ? p.text : "").join("");
+      const json = JSON.parse(text.slice(text.indexOf("{")));
+      if (json.analysis_stage === "initial") return JSON.stringify({ illustrations: [0, 1].map((slot_number) => ({
+        slot_number, actor_roster: [{ actorId: "actor_1", candidateKey: json.active_persona_candidate_key }],
+        scene_intent: captions[slot_number], temporal_state: "", state_constraints: [],
+        occurrences: [{ actorId: "actor_1", placementIndex: 0 }],
+      })) });
+      const original = JSON.parse(scriptedV5Analyzer(request));
+      const shot = original.illustrations[0];
+      shot.art_direction = { focus: ["school gate"], tags: ["close-up"], caption: captions[shot.slot_number] };
+      return JSON.stringify(original);
+    };
+    fx.llmReplies.push(reply, reply, reply);
+    const { pipeline } = createPipelineModule(fx.services, undefined, { engine });
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect([...seen].sort()).toEqual([0, 1]);
+      expect(fx.llmRequests).toHaveLength(3);
+      expect(fx.imageRequests).toHaveLength(2);
+      for (const [i, slot] of seen.entries()) expect(fx.imageRequests[i]!.prompt).toContain(captions[slot]!);
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 30000);
+
+  test("NovelAI art direction uses one native planner call, renders its chosen shot and saves the same request", async () => {
+    setEngineEnv(seededEnv(9));
+    const fx = createPipelineFixture({
+      config: {
+        image: { provider: "novelai", model: "nai-diffusion-5-full", connectionId: "img-1" },
+        novelai: { analysisProfile: "v5-hybrid", artDirection: true, artDirectionRefine: true },
+        runtime: { generationAutoRetryCount: 0 },
+      },
+    });
+    const caption = "A red sleeve breaks the long reflection in the puddle.";
+    fx.llmReplies.push((request: LlmCompleteRequest) => {
+      const original = JSON.parse(scriptedV5Analyzer(request));
+      original.illustrations[0].art_direction = { focus: ["red sleeve"], tags: ["from below"], caption };
+      return JSON.stringify(original);
+    });
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 20000);
+      expect(finished(fx)[0]!.result).toBe("completed");
+      expect(fx.llmRequests).toHaveLength(1);
+      expect(JSON.stringify(fx.llmRequests[0]!.messages)).toContain("art_direction");
+      expect(fx.imageRequests).toHaveLength(1);
+      const request = fx.imageRequests[0]!;
+      expect(request.prompt).toContain("1.4::red sleeve::");
+      expect(request.prompt).toContain(caption);
+      const { records } = fx.json.get("chats/chat-1/pipeline.json") as { records: Record<string, { positivePrompt: string }> };
+      expect(Object.values(records)[0]?.positivePrompt).toBe(request.prompt);
+      expect(fx.chatData.get(CHAT_ID)!.store.messages["m1@0"]!.generations[0]!.continuity).toBeDefined();
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 30000);
+
   test("V5 profile: scene graph analyzer -> NovelAI V5 request -> History + V5 continuity", async () => {
     setEngineEnv(seededEnv(9));
     try {
@@ -371,6 +499,7 @@ describe("pipeline end to end over the real engine", () => {
       expect(finished(fx)[0]!.result).toBe("completed");
       expect(fx.imageRequests.length).toBe(1);
       expect(fx.imageRequests[0]!.width).toBe(1216);
+      expect(JSON.stringify(fx.llmRequests[0]!.messages)).not.toContain("art_direction");
       const doc = fx.chatData.get(CHAT_ID)!;
       expect(doc.plans["illustration:m1@0"]!.status).toBe("complete");
       expect(doc.store.messages["m1@0"]!.generations[0]!.continuity).toBeDefined();

@@ -6,6 +6,9 @@
 // Each declaration is tagged with its original minified name and pretty-file line.
 import { amEnv } from "../../../engine/core/env";
 
+// Port: permit a colon inside a character series qualifier.
+import { inlayCharacterTags } from "../../../shared/character-tags.js";
+
 // AM xC @343
 function xC(e) {
     return /^nai-diffusion-5(?:-|$)/u.test(String(e ?? "").trim());
@@ -2500,7 +2503,7 @@ function OZ(e, t, r) {
   }
 // AM dEe @31695
 function dEe(e, t, r, n, a = !1, o = !0) {
-    const i = a ? ip(t) : cEe(t);
+    const i = a ? ip(t) : e.id === "identity.character_tag" ? inlayCharacterTags(t, cEe) : cEe(t);
     if (a) return i;
     if (e.mode === "freeform") return o ? i.slice(0, CZ(e)) : i;
     const s = new Map(

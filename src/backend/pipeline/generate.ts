@@ -57,6 +57,12 @@ import {
   type PersonaRecord,
 } from "../../engine/context/index.js";
 import { atelierServiceOf } from "../services/atelier.js";
+import { createRefiner } from "./novelai-refine.js";
+import { namedRoster } from "./novelai-cast.js";
+import { inkStyle } from "./novelai-composition.js";
+import { ArtDirection } from "./novelai-direction.js";
+import { createIdentityDirector } from "./novelai-identity.js";
+import { prepareChatArt, startChatArt, type ChatArt } from "./novelai-stream.js";
 import { engineAnalysisConfig } from "../services/llm.js";
 import { analysisRecordOf } from "./selection-summary.js";
 import { BUNDLED_COMFY_WORKFLOW_PROFILE, resolveImageCountConstraint, resolveImageSize } from "../../engine/compose/index.js";
@@ -179,6 +185,8 @@ export interface GenerateMessageRequest {
   revision?: RevisionInput;
   /** AM 0.9.94: pre-analyzed V5 payload from simultaneous chat generation (skips separate analyzer LLM call). */
   chatAnalysis?: { raw: unknown; snapshot: unknown };
+  /** Ephemeral planning results shared with the streamed previews. Never saved in history. */
+  chatArt?: ChatArt;
   /** AM 0.9.94: streaming pre-generation batch handed to the engine executor (`qft_932` / `HG`). */
   streamingImages?: {
     batch: StreamingImageBatchLike;
@@ -503,6 +511,8 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
       /* ignore */
     }
   }
+  const runAbort = new AbortController();
+  const forwardAbort = () => runAbort.abort(req.signal.reason);
   try {
     /** Characters generated in this run (AM E1t `jt` 169540): merged into `characterForms` of the live config. */
     let generatedForms: Rec = {};
@@ -617,8 +627,6 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     // Keep this pass on the separate analyzer, including its outfit reuse and proposal handling.
     const outfitIndex = req.chatAnalysis || config.runtime.outfitAwarenessDisabled ? undefined : createRunOutfitIndex(assembled.context);
     // Inlay form layer: the analyzer may report a lasting body change; its reply then stops this run for a restart.
-    const runAbort = new AbortController();
-    const forwardAbort = () => runAbort.abort(req.signal.reason);
     if (req.signal.aborted) forwardAbort();
     else req.signal.addEventListener("abort", forwardAbort, { once: true });
     const formWatch =
@@ -702,6 +710,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
             owner: req,
             ...(streamingMeta ? { streaming: streamingMeta } : {}),
           });
+          direction?.identities?.prepared?.(prepared);
           generatedForms = Object.fromEntries(prepared.flatMap((p) => (p.forms ? [[p.identityKey, p.forms]] : [])));
           return prepared;
         }
@@ -710,7 +719,40 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
       slotId: slot.slotId, slotIndex: slot.index, before: slot.beforeText.slice(-120), after: slot.afterText.slice(0, 120),
       width, height, ...(imageId ? { imageId } : {}),
     });
+    let direction: ArtDirection | undefined;
+    let chatAnalysis = req.chatAnalysis;
+    let refine: ReturnType<typeof createRefiner>;
+    if (engineProvider === "novelai" && imageTarget.isNovelAIV5 && config.novelai.artDirection === true
+      && !req.revision && !req.directing && !req.ground && !req.infill
+      && !["comic", "pov"].includes(config.novelai.v5UserDirections.scene.presetId ?? "")) {
+      const artistId = primaryDoc?.characterPrompt.selectedArtistId;
+      if (chatAnalysis) {
+        // A retry has a saved plan but no live turn. Give it its own bounded
+        // cache. A newly enabled switch never adds calls to an earlier turn.
+        const art = req.chatArt ?? (req.attemptKind === "retry" ? startChatArt(config, imageTarget, undefined, artistId) : undefined);
+        const prepared = art && await prepareChatArt(services, art, chatAnalysis, assembled.context, { ...req, signal: runAbort.signal }, imageTarget);
+        if (prepared) {
+          direction = prepared.direction;
+          refine = prepared.refine;
+          chatAnalysis = { ...chatAnalysis, raw: prepared.raw };
+        }
+      } else {
+        const medium = config.characterPrompt.artistPrompts.find((entry) => entry.id === artistId)?.prompt ?? "";
+        let names;
+        try {
+          names = namedRoster(assembled.context);
+        } catch {
+          services.log.append("warn", "pipeline", "Could not match named characters, using the standard roster.");
+        }
+        const identities = imageTarget.lumiverseProvider === "novelai"
+          ? createIdentityDirector(services, req, assembled.context, imageTarget.model, runAbort.signal) : undefined;
+        direction = new ArtDirection(inkStyle(medium), config.novelai.artDirectionContext ? assembled.context.chatContext : undefined, names, identities);
+        refine = createRefiner(services, req, direction, runAbort.signal, outfitIndex);
+      }
+    }
     const input: Rec = {
+      ...(direction ? { artDirection: direction } : {}),
+      ...(refine ? { refineNovelAI: refine, onSplitItemReady: refine.onSplitItemReady } : {}),
       directAnimaBatch: engineProvider === "comfy-ui"
         ? createAnimaDirector(services, req, analysisConfig, ne, idLabel, imageTarget.previewSize, imageTarget.sceneLayoutEnabled)
         : undefined,
@@ -723,7 +765,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
         });
         if (planned.length) req.onPreviews?.(planned);
       },
-      ...(req.chatAnalysis ? { chatAnalysis: req.chatAnalysis } : {}),
+      ...(chatAnalysis ? { chatAnalysis } : {}),
       ...(req.streamingImages ? { streamingImages: req.streamingImages } : {}),
       automaticRetryManaged: true,
       imageRetryCount: config.runtime.generationAutoRetryCount,
@@ -981,6 +1023,8 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
         error = e instanceof Error ? e.message : String(e);
         failure = e;
       }
+    } finally {
+      refine?.close();
     }
 
     if (auto) {
@@ -991,7 +1035,6 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
 
     const done = new Set([...(req.attemptKind === "retry" ? req.existingEntries : []), ...entries].map((e) => e.slotId));
     const missing = Math.max(0, resolvedCount - done.size - (req.attemptKind === "retry" ? req.deletedSlotIndices.length : 0));
-    req.signal.removeEventListener("abort", forwardAbort);
     const formRestart: FormRestart | undefined =
       formWatch?.stopped && !req.signal.aborted && !entries.length
         ? {
@@ -1030,6 +1073,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
       ...(formRestart ? { formRestart } : {}),
     };
   } finally {
+    req.signal.removeEventListener("abort", forwardAbort);
     // Every exit (early result, cancellation, failure) releases this run's share of the character's free-generation stores.
     auto?.dispose();
   }

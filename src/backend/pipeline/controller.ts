@@ -824,8 +824,16 @@ export function createChatPipelineController(services: BackendServices, engine: 
       const effectiveChatAnalysis = settled?.analysis ?? retryStoredCheck?.analysis;
       // A partial retry already owns a revision containing its inherited pictures.
       const continuation = !errorRevision ? settled?.continuation ?? retryStoredCheck?.continuation : undefined;
+      // A directed preview can still own a planner request the final job is
+      // awaiting. Stop that request immediately, before waiting for cleanup.
+      const cancelPreview = () => settled?.batch?.cancel();
+      const sharedPlanning = settled?.batch && (settled.chatArt?.checks || settled.chatArt?.frames);
       let result: GenerateMessageResult;
       try {
+        if (sharedPlanning) {
+          signal.throwIfAborted();
+          signal.addEventListener("abort", cancelPreview, { once: true });
+        }
         if (continuation) carriedEntries(plan, continuation);
         result = await generateMessageIllustrations(
           { services, engine, ...(options.getModules ? { getModules: options.getModules } : {}), replayOutfits },
@@ -850,6 +858,7 @@ export function createChatPipelineController(services: BackendServices, engine: 
               : {}),
             ...(opts.revision ? { revision: opts.revision } : {}),
             ...(effectiveChatAnalysis ? { chatAnalysis: effectiveChatAnalysis } : {}),
+            ...(settled?.chatArt && { chatArt: settled.chatArt }),
             ...(settled?.batch ? { streamingImages: { batch: settled.batch, preview: false, collectResults: false, scopeKey: settled.scopeKey } } : {}),
             nativeAssetDetectors: detectors,
             onImageCommitted: (imageId) => committedImageIds.add(imageId),
@@ -889,7 +898,8 @@ export function createChatPipelineController(services: BackendServices, engine: 
           },
         );
       } finally {
-        settled?.batch?.cancel();
+        if (sharedPlanning) signal.removeEventListener("abort", cancelPreview);
+        cancelPreview();
         if (settled?.previewImageIds.size) {
           const unused = [...settled.previewImageIds].filter((id) => !committedImageIds.has(id));
           if (unused.length) {

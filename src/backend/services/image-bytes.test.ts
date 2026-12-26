@@ -95,6 +95,26 @@ describe("image bytes", () => {
 });
 
 describe("JSON fetch bridge", () => {
+  test("autocomplete caches only successful tag lists, scoped to model and service", async () => {
+    const { bytes, fake } = setup();
+    const model = "nai-diffusion-5-full";
+    await expect(bytes.suggestNovelAITags(model, "/api/v1/chats")).rejects.toMatchObject({ error: { code: "bad-request" } });
+    const first = bytes.suggestNovelAITags(model, "zephyr");
+    expect(fake.sentOfType("inlay-illustrator:novelai-tag-suggestions")).toEqual([
+      { requestId: "r1", type: "inlay-illustrator:novelai-tag-suggestions", term: "zephyr", model },
+    ]);
+    bytes.acceptFrontendMessage({ type: FETCH_BRIDGE_RESPONSE, requestId: "r1", json: ["zephyr (s:2)", 7, null] });
+    expect(await first).toEqual(["zephyr (s:2)"]);
+    expect(await bytes.suggestNovelAITags(model, "zephyr")).toEqual(["zephyr (s:2)"]);
+    expect(bytes.pendingCount()).toBe(0);
+    const stop = new AbortController();
+    const next = bytes.suggestNovelAITags(model + "-medium", "zephyr", stop.signal);
+    expect(bytes.pendingCount()).toBe(1);
+    stop.abort();
+    await expect(next).rejects.toMatchObject({ name: "AbortError" });
+    await expect(bytes.suggestNovelAITags(model, "zephyr", stop.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(bytes.pendingCount()).toBe(0);
+  });
   test("requests JSON through the frontend", async () => {
     const { fake, bytes } = setup();
     answerFetchBridge(fake, { "/api/v1/characters/c1/gallery": { json: [{ id: "g" }] } });

@@ -75,8 +75,9 @@ stay canonical. If the working folder is lost, rebuild the chain from upstream's
 | `translate.mjs` | Renames the new bundle's top-level identifiers to canonical names with scope analysis (a local that would capture a renamed reference is renamed to `_l_<name>`; shorthand properties keep their key), then replaces every unit that is equal to its old counterpart up to local names by the old text, and verifies the result unit by unit. |
 | `difflocals.mjs` | Aligns local names between the old and new text of each changed unit, so the diff shows only real edits. |
 | `regions.mjs` | Splits the diff into regions and marks each unit as in or out of a generated core. |
-| `slice.mjs` | The engine slicer: the full top-level dependency closure of the config's roots, verbatim, with clock and RNG access rewritten to `amEnv`. Writes the core, `names.json` and a manifest. |
+| `slice.mjs` | Extracts the full dependency closure of the config roots, routes the clock and RNG through `amEnv` and inserts one optional split projection observer. If the queue changes, review its handled-slot check and cancellation signals before updating the AST match. Writes the core, `names.json` and a manifest. |
 | `index_units.mjs` | Lists the top-level units of a bundle (historical helper). |
+| `character-qualifier.mjs` | Both slicers call this guard for the engine, auto and analysis cores. It permits qualified character names in `identity.character_tag` via `src/shared/character-tags.ts`. Verify the catalog validator against the new upstream source if the guard fails. |
 
 `translate.mjs` reports `capturedLocals` (locals it had to rename) and `globalClash` (must be empty), and it refuses to
 reuse old text for a pair that is not strictly equal (`refusedReuse`).

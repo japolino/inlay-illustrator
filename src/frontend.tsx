@@ -14,10 +14,10 @@ import { installChatSide } from "./frontend/chat/index.js";
 import { COUNT_LABELS } from "./frontend/chat/labels.js";
 import { runtimeCornerPreference } from "./frontend/chat/corner.js";
 import { HOST_LAYERING_CSS } from "./frontend/chat/styles.js";
-import { answerFetchBridge } from "./frontend/fetch-bridge.js";
+import { answerFetchBridge, answerNovelAITags } from "./frontend/fetch-bridge.js";
 import { createZoomViewer, type ZoomViewer } from "./frontend/zoom/index.js";
 import { watchConnection } from "./frontend/host-sync.js";
-import { isFetchBridgeRequest } from "./shared/contract/bridge.js";
+import { isFetchBridgeRequest, isNovelAITagsRequest } from "./shared/contract/bridge.js";
 
 /** Handles exposed to dev tools (preview page, tests). */
 export type FrontendHandles = { app: AppController; client: RpcClient; overlay: OverlayController; zoom: ZoomViewer };
@@ -145,6 +145,7 @@ export function setup(ctx: SpindleFrontendContext, options: SetupOptions = {}) {
   // Non-RPC backend messages: the JSON fetch bridge (character gallery and LLM model lists depend on it).
   const unsubForeign = client.onForeign((payload: unknown) => {
     if (isFetchBridgeRequest(payload)) void answerFetchBridge(payload).then((response) => ctx.sendToBackend(response));
+    if (isNovelAITagsRequest(payload)) void answerNovelAITags(payload).then((response) => ctx.sendToBackend(response));
   });
   const unsubChatSwitched = ctx.events.on("CHAT_SWITCHED", (payload) => {
     const chatId = (payload as { chatId?: unknown } | null)?.chatId;
