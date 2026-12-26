@@ -151,6 +151,75 @@ describe("chat side (DOM, dev mock)", () => {
     expect(row.querySelectorAll("[data-ii-preview]")).toHaveLength(1);
   });
 
+  test("hides card images while waiting and through host redraws without hiding the Inlay preview", async () => {
+    const r = rig();
+    await r.app.init();
+    const row = doc.createElement("div");
+    const asset = '<span class="_proseImageWrap_1"><img src="/api/v1/images/alice" data-lightbox></span>';
+    const html = '<article data-message-id="live" data-part="streaming"><img class="avatar" src="/api/v1/images/avatar">' +
+      '<div data-component="MessageContent" data-message-streaming="true"><p>At the gate.</p><p>' + asset + '</p>' +
+      '<img class="raw" src="alice"><p>She waved.</p><img data-lightbox class="link" src="https://example.org/foo"></div></article>';
+    row.innerHTML = html + html.replace('id="live"', 'id="other"').replace('part="streaming"', 'part="character"');
+    const display = (selector: string) => doc.defaultView!.getComputedStyle(row.querySelector(selector)!).display;
+    const target = { jobId: "stream:card", chatId: "chat-1", messageKey: "illustration:live@0" };
+    const waiting = { ...target, attemptKind: "automatic", status: "running", phase: "waiting-chat", suppressNativeAssets: true,
+      progress: { label: "Waiting" }, requestedCount: 1, completedSlots: 0, failedSlots: 0, canRetry: false, canRestart: false } as const;
+    r.mock.emit("generation.progress", waiting);
+    await until(() => r.app.state.generationJobs[target.jobId]);
+    r.chat.reconcileNow();
+    doc.body.appendChild(row);
+    expect(display("span img[data-lightbox]")).toBe("none");
+    expect(display(".raw")).toBe("none");
+    expect(display(".avatar")).not.toBe("none");
+    expect(display(".link")).not.toBe("none");
+    expect(display('[data-message-id="other"] span img')).not.toBe("none");
+    r.mock.emit("generation.progress", { ...waiting, phase: "streaming-preview", completedSlots: 1,
+      previews: [{ slotId: "c", slotIndex: 0, before: "At the gate.", after: "She waved.", width: 832, height: 1216, imageId: "arrival" }] });
+    const img = await until(() => row.querySelector<HTMLImageElement>("[data-ii-preview] img"));
+    // Re-render the whole message while the image is detached and finishes decoding.
+    row.innerHTML = html.replace("alice", "alice2");
+    Object.defineProperty(img, "decode", { value: undefined });
+    img.dispatchEvent(new doc.defaultView!.Event("load"));
+    expect(display("span img[data-lightbox]")).toBe("none");
+    r.chat.reconcileNow();
+    expect(row.querySelector("[data-ii-preview] img")).toBe(img);
+    expect(img.style.opacity).toBe("1");
+    expect(display("[data-ii-preview] img")).not.toBe("none");
+    r.mock.emit("generation.finished", { ...target, result: "completed" });
+    await until(() => r.app.isFinishedJob(target.jobId));
+    r.chat.reconcileNow();
+    expect(display("span img[data-lightbox]")).toBe("none");
+    r.host.emitHostEvent("MESSAGE_SWIPED", { message: { id: "live", swipe_id: 1 } });
+    r.chat.reconcileNow();
+    expect(display("span img[data-lightbox]")).not.toBe("none");
+  });
+
+  test("restores native assets on cancellation and leaves Show alone", async () => {
+    const r = rig();
+    await r.app.init();
+    const row = doc.createElement("article");
+    row.dataset.messageId = "cancel";
+    row.dataset.part = "streaming";
+    row.innerHTML = '<div data-message-streaming="true"><img src="/api/v1/images/card"></div>';
+    doc.body.appendChild(row);
+    const target = { jobId: "stream:cancel", chatId: "chat-1", messageKey: "stream:cancel" };
+    const waiting = { ...target, attemptKind: "automatic", status: "running", phase: "waiting-chat",
+      progress: { label: "Waiting" }, requestedCount: 1, completedSlots: 0, failedSlots: 0, canRetry: false, canRestart: false } as const;
+    const display = () => doc.defaultView!.getComputedStyle(row.querySelector("img")!).display;
+    r.mock.emit("generation.progress", waiting);
+    await until(() => r.app.state.generationJobs[target.jobId]);
+    r.chat.reconcileNow();
+    expect(display()).not.toBe("none");
+    r.mock.emit("generation.progress", { ...waiting, suppressNativeAssets: true });
+    await until(() => r.app.state.generationJobs[target.jobId]?.suppressNativeAssets);
+    r.chat.reconcileNow();
+    expect(display()).toBe("none");
+    r.mock.emit("generation.finished", { ...target, result: "cancelled" });
+    await until(() => r.app.isFinishedJob(target.jobId));
+    r.chat.reconcileNow();
+    expect(display()).not.toBe("none");
+  });
+
   test("anchor follows the visible paragraph through replacement, respects scrolling and pins only the bottom", () => {
     const scroller = doc.createElement("div");
     doc.body.appendChild(scroller);

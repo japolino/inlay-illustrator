@@ -243,6 +243,8 @@ export interface IllustrationPreview {
 
 export interface GenerationJobSnapshot {
   previews?: IllustrationPreview[];
+  /** Apply the speaking card's Hide setting until the final message bake takes over. */
+  suppressNativeAssets?: boolean;
   jobId: string;
   chatId: string;
   messageKey: string;

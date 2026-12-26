@@ -2,12 +2,34 @@ import { illustrationBlockStyles, imageResultUrl } from "../../shared/contract/c
 import type { GenerationJobSnapshot, IllustrationPreview } from "../../shared/contract/rpc.js";
 import { BLOCK_SELECTOR, type BakedBlock } from "./dom.js";
 
+/**
+ * Lumiverse expands Risu tags into local lightbox images, or leaves raw
+ * <img> tags in prose. Scope to the message, so a markdown replacement
+ * inherits the rule before paint. Never edit host nodes or the reply.
+ */
+export function nativeAssetStyle(messageIds: string[]): string {
+  const rules: string[] = [];
+  for (const id of messageIds) {
+    if (!/^[a-zA-Z0-9_.:-]+$/.test(id)) continue;
+    const body = '[data-message-id="' + id + '"] :is([data-component="MessageContent"],[data-message-streaming="true"])';
+    const outside = ':not([data-part="user"] *,[data-ii-chat-wrapper] *,[data-spindle-ext] *,[data-spindle-mount] *,' +
+      BLOCK_SELECTOR + ' *,button *,[data-emoji],.emoji)';
+    const local = 'img[src*="/api/v1/images/"]';
+    rules.push(body + ' ' + local + outside + ',' +
+      body + ' img:not([data-lightbox],[src*="/api/v1/image-gen/"])' + outside + '{display:none!important}');
+    // Also collapse the border and margin on the host's lightbox wrapper.
+    rules.push(body + ' span[class*="proseImageWrap"]' + outside + ':has(> ' + local + '){display:none!important}');
+  }
+  return rules.join("\n");
+}
+
 const PROSE = "p,h1,h2,h3,h4,h5,h6,li,pre,blockquote";
 const EXCLUDED = "[data-ii-chat-wrapper],[data-spindle-mount],button,textarea," + BLOCK_SELECTOR;
 const clean = (s: string) => s.replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
 
 function paragraphs(bubble: Element): Element[] {
-  return [...bubble.querySelectorAll(PROSE)].filter((p) => !p.closest(EXCLUDED) && !p.querySelector(PROSE));
+  return [...bubble.querySelectorAll(PROSE)].filter((p) => !p.closest(EXCLUDED) && !p.querySelector(PROSE) &&
+    (p.textContent?.trim() || !p.querySelector("img")));
 }
 
 /** Markdown can merge paragraphs, introduce headings or hide links. Match visible text on either side of the gap. */
@@ -226,7 +248,9 @@ export function createPreviewLayer(
     image.decoding = "async";
     image.style.cssText = "position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;object-fit:contain;background:Canvas;opacity:0;transition:opacity .15s";
     const show = () => {
-      if (current.imageId !== p.imageId || !image.isConnected) return;
+      // A host redraw can detach the frame during decode. It will be
+      // reattached with the same image, which won't fire load a second time.
+      if (current.imageId !== p.imageId || image.parentElement !== current.frame) return;
       image.style.opacity = "1";
       current.frame.replaceChildren(image);
     };

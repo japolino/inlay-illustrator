@@ -24,6 +24,7 @@ import {
   buildRuntimeConfig,
   chatKeyForChat,
   effectiveAnalysisExecution,
+  resolveEffectiveConfig,
   illustrationMessageKey,
   jsonClone,
   supportsV5References,
@@ -192,6 +193,7 @@ class PreviewBatch extends StreamingImageBatch {
 }
 
 export interface ActiveChatAnalysisTurn {
+  suppressNativeAssets: boolean;
   generationId: string;
   chatId: string;
   characterId: string;
@@ -1054,6 +1056,7 @@ export function createChatAnalysisManager(deps: {
           generationId,
           chatId,
           characterId: primaryId,
+          suppressNativeAssets: resolveEffectiveConfig(config, { characterId: primaryId, document: primaryDoc }).nativeAssetVisibility === "hidden",
           generationType: genType || "normal",
           messageId: pending?.messageId ?? "",
           swipeIndex: pending?.swipeIndex ?? 0,

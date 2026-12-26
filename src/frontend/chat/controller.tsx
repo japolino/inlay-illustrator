@@ -17,7 +17,7 @@ import { CHAT_ERROR_LABELS, ERROR_DIALOG_LABELS, PUPPET_LABELS } from "./labels.
 import { createPuppetRenderer, type PuppetHandle, type PuppetRenderer, type PuppetRendererOptions } from "../puppet/renderer.js";
 import { ChatRuntime, type ToastCommand } from "./runtime.js";
 import { ChatRuntimeStore, errorDialogTitle } from "./runtime-store.js";
-import { createPreviewLayer } from "./previews.js";
+import { createPreviewLayer, nativeAssetStyle } from "./previews.js";
 import { CHAT_SIDE_CSS } from "./styles.js";
 import type { RuntimeToastModel } from "./toast-model.js";
 import type { RuntimeCornerPreference } from "./corner.js";
@@ -125,6 +125,9 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
   let puppetRenderer: PuppetRenderer | null = null;
 
   disposers.push(ctx.dom.addStyle(CHAT_SIDE_CSS));
+  let assetCss = "";
+  let releaseAssetStyle: (() => void) | undefined;
+  disposers.push(() => releaseAssetStyle?.());
 
   /* ---------------- runtime host (body level) ---------------- */
   let hostRoot: HTMLElement;
@@ -364,11 +367,22 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     const jobs = app.state.generationJobs;
     for (const [key, at] of pendingFooter) if (now - at > pendingTimeoutMs) pendingFooter.delete(key);
     const settlingJobs = Object.fromEntries(settling);
+    const hiddenAssets: string[] = [];
     const previewsByTarget = new Map<string, GenerationJobSnapshot>();
     for (const j of [...settling.values(), ...Object.values(jobs)]) {
       if (j.chatId !== chatId || j.attemptKind !== "automatic" || j.status !== "running" ||
-          !j.previews?.some(p => p.imageId) || app.isFinishedJob(j.jobId) && !settling.has(j.jobId)) continue;
-      previewsByTarget.set(messageIdOfHistoryKey(j.messageKey), j);
+          app.isFinishedJob(j.jobId) && !settling.has(j.jobId)) continue;
+      const id = messageIdOfHistoryKey(j.messageKey);
+      // Keep a ready frame through handoff even if the successor is still waiting.
+      if (j.previews?.some(p => p.imageId) || (j.suppressNativeAssets && !previewsByTarget.has(id))) {
+        previewsByTarget.set(id, j);
+      }
+    }
+    // IN_PROGRESS may arrive before the host mounts its staged reply.
+    // Install the scoped rule now so the first asset never paints on its own.
+    for (const [id, job] of previewsByTarget) {
+      if (job.suppressNativeAssets && !job.messageKey.startsWith("stream:") &&
+          !bubbles.some(b => b.messageId === id)) hiddenAssets.push(id);
     }
     const streamingCount = bubbles.filter(b => isStreamingBubble(b.element)).length;
     const previewRows: Parameters<typeof previews.sync>[0] = [];
@@ -392,8 +406,9 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
             swipe !== undefined && job && !job.messageKey.endsWith("@" + swipe))) job = undefined;
       } else if (swipe === undefined || swipe === state.swipeIndex) {
         job = jobForMessage(jobs, state);
-        if (!job?.previews?.length) job = jobForMessage(settlingJobs, state);
+        if (!job?.previews?.length) job = jobForMessage(settlingJobs, state) ?? job;
       }
+      if (job?.suppressNativeAssets && element.getAttribute("data-part") !== "user") hiddenAssets.push(messageId);
       if (job?.previews?.length) previewRows.push({ bubble: element, job, blocks });
       if (state?.eligible && !streaming) {
         liveFooters.add(messageId);
@@ -404,6 +419,12 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
         renderEdge(block, state, jobs);
         syncPuppet(block);
       }
+    }
+    const css = nativeAssetStyle(hiddenAssets);
+    if (assetCss !== css) {
+      releaseAssetStyle?.();
+      releaseAssetStyle = css ? ctx.dom.addStyle(css) : undefined;
+      assetCss = css;
     }
     previews.sync(previewRows, app.state.config?.runtime.chatImageWidthPercent ?? 70);
     for (const [id, wrapper] of footers) {
@@ -659,12 +680,13 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
       if (target) previews.protect(target.block);
     }
     // The final RPC and the host's markdown re-render can arrive in either order.
-    // Bridge that gap with completed frames only. Never retain a cancelled job.
-    if (job.chatId === chatId && job.status === "running" && job.previews?.some((p) => p.imageId)) {
-      settling.set(job.jobId, { ...job, previews: job.previews.filter((p) => p.imageId) });
+    // Bridge that gap with the card's visibility and any completed frames.
+    if (job.chatId === chatId && job.status === "running" && (job.suppressNativeAssets || job.previews?.some((p) => p.imageId))) {
+      settling.set(job.jobId, { ...job, previews: job.previews?.filter((p) => p.imageId) });
     } else if (job.status !== "success" && job.status !== "partial") clearSettling(job.jobId);
     runtime.trackJob(job);
-    schedule();
+    if (job.suppressNativeAssets && job.phase === "waiting-chat") reconcile();
+    else schedule();
   }));
   disposers.push(client.on("generation.finished", (payload) => {
     if (payload.result === "completed" && settling.has(payload.jobId)) {

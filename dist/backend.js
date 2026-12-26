@@ -64393,6 +64393,7 @@ function createChatAnalysisManager(deps) {
           generationId,
           chatId,
           characterId: primaryId,
+          suppressNativeAssets: resolveEffectiveConfig(config2, { characterId: primaryId, document: primaryDoc }).nativeAssetVisibility === "hidden",
           generationType: genType || "normal",
           messageId: pending?.messageId ?? "",
           swipeIndex: pending?.swipeIndex ?? 0,
@@ -65042,6 +65043,7 @@ function createChatPipelineController(services2, engine, options = {}) {
       failedSlots: turn.progress?.failed ?? 0,
       canRetry: false,
       canRestart: false,
+      ...turn.suppressNativeAssets ? { suppressNativeAssets: true } : {},
       ...previews2.length ? { previews: previews2 } : {}
     };
   };
@@ -65244,6 +65246,8 @@ function createChatPipelineController(services2, engine, options = {}) {
       const requestedCount = opts.revision ? 1 : plan2.requestedCount;
       job.snapshot.requestedCount = requestedCount;
       const settled = opts.chatAnalysisSettled;
+      if (settled && visibility === "hidden")
+        job.snapshot.suppressNativeAssets = true;
       if (settled?.previewFrames.length) {
         job.snapshot.previews = settled.previewFrames.map((f) => ({ ...f }));
         job.snapshot.completedSlots = settled.previewFrames.filter((f) => f.imageId).length;

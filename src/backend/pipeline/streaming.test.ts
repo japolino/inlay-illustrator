@@ -10,13 +10,22 @@ const start = { chatId: CHAT_ID, generationId: "live-1", generationType: "normal
 const target = { ...start, targetMessageId: "m1", targetSwipeId: 0 };
 const question = { id: "u1", content: "A morning at school.", is_user: true };
 const paragraphs = STORY.split("\n\n");
-async function setup(count = 2, delayedStart = false, uniform = false) {
+async function setup(count = 2, delayedStart = false, uniform = false, visibility?: "hidden" | "shown") {
   setEngineEnv(seededEnv(171));
   const fx = createPipelineFixture({
     config: { image: { provider: "novelai", model: "nai-diffusion-5-full", connectionId: "img-1" } },
     messages: [question],
     chatImageGeneration: { illustrationSource: "chat", autoGenerationEnabled: true, countPolicy: fixedCountPolicy(count) },
   });
+  if (visibility) {
+    await fx.services.storage.updateCharacterDocument(CHARACTER_ID, (doc) => ({
+      ...doc,
+      characterPrompt: { ...doc.characterPrompt, charxSettings: {
+        ...doc.characterPrompt.charxSettings,
+        overrides: { [CHARACTER_ID]: { nativeAssetVisibility: visibility } },
+      } },
+    }));
+  }
   if (uniform) {
     const alice = "character_12345678-abcd-4321-9abc-123456789abc";
     await fx.services.storage.updateCharacterDocument(CHARACTER_ID, (doc) => ({
@@ -91,6 +100,28 @@ async function setup(count = 2, delayedStart = false, uniform = false) {
 }
 
 describe("Simultaneous illustrations in the Lumiverse event order", () => {
+  for (const visibility of ["hidden", "shown"] as const) {
+    test("Risu images follow the card setting from waiting through bake: " + visibility, async () => {
+      const h = await setup(1, false, false, visibility);
+      try {
+        const hidden = visibility === "hidden";
+        const asset = '<img="alice_smile">';
+        await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+        expect(!!h.latest()?.suppressNativeAssets).toBe(hidden);
+        await h.stream(paragraphs[0] + "\n\n" + asset + "\n\n" + h.block(0));
+        await waitFor(() => h.latest()?.completedSlots === 1);
+        expect(h.latest()?.previews?.[0]?.before).toBe(paragraphs[0]!);
+        expect(!!h.latest()?.suppressNativeAssets).toBe(hidden);
+        const baked = await h.settle();
+        expect(baked).toContain("fake-image-1");
+        expect(baked.includes(asset)).toBe(!hidden);
+        expect(cleanMessageContent(baked)).toContain(asset);
+        expect(!!h.snapshots().find(j => j.phase === "committing")?.suppressNativeAssets).toBe(hidden);
+        expect(h.fx.imageRequests).toHaveLength(1);
+      } finally { h.dispose(); }
+    });
+  }
+
   test("a cropped scene with a registered outfit reuses the preview without a second clothing pass", async () => {
     const h = await setup(1, false, true);
     try {
