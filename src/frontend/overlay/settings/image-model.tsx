@@ -251,6 +251,11 @@ function NovelAIBox({ form, config, model }: { form: ConfigForm; config: InlayCo
                 <LabeledCheckbox label="Verify character tags" checked={nai.artDirectionIdentity === true}
                   onCheckedChange={(checked) => void form.apply({ novelai: { artDirectionIdentity: checked } })} />
                 <p class="text-2xs text-muted-foreground">Check names and forms with the planner. Sends short name queries and the model ID to NovelAI autocomplete. New cast members can add planner calls. Existing profiles stay unchanged.</p>
+                {nai.artDirectionIdentity === true && <>
+                  <LabeledCheckbox label="Start verification early" checked={nai.artDirectionEarly === true}
+                    onCheckedChange={(checked) => void form.apply({ novelai: { artDirectionEarly: checked } })} />
+                  <p class="text-2xs text-muted-foreground">In Simultaneous, the planner can read the first paragraph and proposed identities while the reply is still streaming. Changed or interrupted replies may cost an extra call. NovelAI waits for the completed scene block.</p>
+                </>}
                 <LabeledCheckbox label="Refine group scenes" checked={nai.artDirectionRefine === true}
                   onCheckedChange={(checked) => void form.apply({ novelai: { artDirectionRefine: checked } })} />
                 <p class="text-2xs text-muted-foreground">Let the planner refine poses and framing for 2–6 characters. Adds one call for up to four eligible images ready together. Streaming can use one call per image. Respects your coordinate setting.</p>

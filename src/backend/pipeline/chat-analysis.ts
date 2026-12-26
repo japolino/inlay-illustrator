@@ -433,6 +433,7 @@ export function createChatAnalysisManager(deps: {
     turns.delete(turnKey);
     clearTimeout(turn.timer);
     turn.batch?.cancel();
+    turn.chatArt?.early?.cancel();
     turn.controller.abort("chat-analysis-cancelled");
     cleanupTurnImages(turn);
     callbacks?.onPreviewCancelled?.(turn);
@@ -1123,7 +1124,18 @@ export function createChatAnalysisManager(deps: {
       // Saving a staged reply (and its metrics) emits MESSAGE_EDITED just
       // before ENDED. Regeneration emits MESSAGE_SWIPED with action "updated".
       // Both are ordinary writes, not a signal that the user left the reply.
-      if (event === "MESSAGE_EDITED" || event === "SWIPE_EDITED") return;
+      if (event === "MESSAGE_EDITED" || event === "SWIPE_EDITED") {
+        const message = rec(payload.message);
+        const content = payload.content ?? message.content;
+        const id = str(payload.messageId) || str(message.id);
+        for (const turn of turns.values()) {
+          if (turn.chatId !== chatId || !id || turn.messageId !== id || !turn.chatArt?.early) continue;
+          const swipe = payload.swipeId ?? message.swipe_id;
+          if (Number.isSafeInteger(swipe) && swipe !== turn.swipeIndex) continue;
+          if (typeof content === "string" && !content.startsWith(turn.streamText)) turn.chatArt.early.cancel();
+        }
+        return;
+      }
       if (event === "MESSAGE_DELETED" || event === "MESSAGE_SWIPED") {
         if (!chatId) return;
         const message = rec(payload.message);
@@ -1158,6 +1170,8 @@ export function createChatAnalysisManager(deps: {
       if (event === "GENERATION_STARTED" || event === "GENERATION_IN_PROGRESS") {
         if (payload.backgroundSwipe) return;
         const target = rememberTarget(payload, turn.swipeIndex);
+        if ((target.messageId && turn.messageId && turn.messageId !== target.messageId) ||
+          turn.swipeIndex !== target.swipeIndex) turn.chatArt?.early?.cancel();
         if (target.messageId) turn.messageId = target.messageId;
         turn.swipeIndex = target.swipeIndex;
         callbacks?.onWaitingChat?.(turn);
@@ -1176,12 +1190,21 @@ export function createChatAnalysisManager(deps: {
           (overlap && turn.streamText.slice(offset, offset + payload.token.length) !== payload.token.slice(0, overlap))) {
           // Don't join two noncontiguous JSON fragments. The saved reply is authoritative.
           turn.streamGap = true;
+          turn.chatArt?.early?.cancel();
           return;
         }
         const chunk = payload.token.slice(overlap);
         if (!chunk) return;
         const tail = turn.streamText.slice(-20) + chunk;
         turn.streamText += chunk;
+        if (turn.chatArt?.early) {
+          const id = str(payload.targetMessageId) || str(payload.messageId);
+          const swipe = payload.targetSwipeId ?? payload.swipeId;
+          if (payload.backgroundSwipe || generationId !== turn.generationId || chatId !== turn.chatId ||
+            (id && turn.messageId && id !== turn.messageId) || (Number.isSafeInteger(swipe) && swipe !== turn.swipeIndex)) {
+            turn.chatArt.early.cancel();
+          } else turn.chatArt.early.consider(services, turn, tail, () => !disposed && turns.get(generationId) === turn);
+        }
         // Avoid parsing a growing chapter on every token. Include split closing markers.
         if (!/\[\[\/AM[-_](?:SLOT|SETUP|V5)\]\]/i.test(tail)) return;
         const extracted = extractChatAnalysisBlocks(turn.streamText);
@@ -1207,11 +1230,13 @@ export function createChatAnalysisManager(deps: {
       }
       turns.delete(turnKey);
       clearTimeout(turn.timer);
+      if (turn.streamGap || !input.content.startsWith(turn.streamText)) turn.chatArt?.early?.cancel();
 
       const historyId = toHistoryMessageId(input.messageId, input.swipeIndex);
       const planKey = illustrationMessageKey(historyId);
       const previous = input.generationType.toLowerCase() === "continue" ? turn.previous : undefined;
       const discard = (): SettleReplyResult => {
+        turn.chatArt?.early?.cancel();
         turn.batch?.cancel();
         cleanupTurnImages(turn);
         callbacks?.onPreviewCancelled?.(turn);
@@ -1226,6 +1251,7 @@ export function createChatAnalysisManager(deps: {
       const extraction = !saved.blocks.length && streamed?.blocks.length ? withPreviousText(streamed, previous) : saved;
       if (!extraction.blocks.length) {
         if (previous?.occupied.size) return discard();
+        turn.chatArt?.early?.cancel();
         turn.batch?.cancel();
         cleanupTurnImages(turn);
         callbacks?.onPreviewCancelled?.(turn);
@@ -1254,6 +1280,7 @@ export function createChatAnalysisManager(deps: {
         const keptChars = previousForCombine?.characters?.filter((c) => usedChars?.has(String(c.candidateKey ?? "")));
         characters = keptChars?.length ? keptChars : undefined;
       } catch (e) {
+        turn.chatArt?.early?.cancel();
         turn.batch?.cancel();
         cleanupTurnImages(turn);
         callbacks?.onPreviewCancelled?.(turn);

@@ -433,6 +433,8 @@ export interface NovelAISettings {
   artDirectionRefine?: boolean;
   /** Verify inferred published character identities against NovelAI V5 autocomplete. */
   artDirectionIdentity?: boolean;
+  /** Separately opt in to sending the first unfinished Simultaneous slot to the configured identity planner. */
+  artDirectionEarly?: boolean;
   v5ReferenceType?: V5ReferenceType;
   v5ReferenceStrength?: number;
   characterReferencePreferSameOutfit?: boolean;
@@ -900,6 +902,7 @@ export function normalizeConfigWithIssues(raw: unknown): ConfigNormalizeResult {
     ...(typeof n.artDirectionContext === "boolean" ? { artDirectionContext: n.artDirectionContext } : {}),
     ...(typeof n.artDirectionRefine === "boolean" ? { artDirectionRefine: n.artDirectionRefine } : {}),
     ...(typeof n.artDirectionIdentity === "boolean" ? { artDirectionIdentity: n.artDirectionIdentity } : {}),
+    ...(typeof n.artDirectionEarly === "boolean" ? { artDirectionEarly: n.artDirectionEarly } : {}),
     ...(typeof n.artDirection === "boolean" ? { artDirection: n.artDirection } : {}),
     ...(typeof n.v5ReferenceEnabled === "boolean" ? { v5ReferenceEnabled: n.v5ReferenceEnabled } : {}),
     ...(n.v5ReferenceType !== undefined ? { v5ReferenceType: oneOf(n.v5ReferenceType, V5_REFERENCE_TYPES, "character") } : {}),

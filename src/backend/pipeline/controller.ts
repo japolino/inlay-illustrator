@@ -826,7 +826,10 @@ export function createChatPipelineController(services: BackendServices, engine: 
       const continuation = !errorRevision ? settled?.continuation ?? retryStoredCheck?.continuation : undefined;
       // A directed preview can still own a planner request the final job is
       // awaiting. Stop that request immediately, before waiting for cleanup.
-      const cancelPreview = () => settled?.batch?.cancel();
+      const cancelPreview = () => {
+        settled?.chatArt?.early?.cancel();
+        settled?.batch?.cancel();
+      };
       const sharedPlanning = settled?.batch && (settled.chatArt?.checks || settled.chatArt?.frames);
       let result: GenerateMessageResult;
       try {
@@ -1896,6 +1899,7 @@ export function createChatPipelineController(services: BackendServices, engine: 
       // handed their batch to the final job and are no longer in the manager.
       if (generationId) chatAnalysis.onHostEvent("GENERATION_STOPPED", payload, chatId);
       if (!adopted && settled.status === "settled") {
+        settled.chatArt?.early?.cancel();
         const orphanIds = [...settled.previewImageIds];
         settled.batch?.cancel();
         if (orphanIds.length) {

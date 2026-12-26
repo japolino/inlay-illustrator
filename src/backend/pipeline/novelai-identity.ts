@@ -1,10 +1,10 @@
 /** One identity pass for the cast actually chosen by the planner. Allocation,
  * persistence and the image queue still belong to Asset Maid. */
-import type { AnalyzerClientLike, BackendServices } from "../services/types.js";
+import type { AnalyzerClientLike, BackendServices, LlmCompleteRequest, LlmCompleteResult } from "../services/types.js";
 import type { GenerateMessageRequest } from "./generate.js";
 import type { Composition } from "./novelai-composition.js";
 import { readFormOwners } from "./form-awareness.js";
-import { copiedNameTag, resolveIdentities, type IdentitySubject, type IdentityResult } from "./novelai-identification.js";
+import { aliasCollisionKey, copiedNameTag, identificationRequest, resolveIdentities, type IdentitySubject, type IdentityResult } from "./novelai-identification.js";
 import { supportsTagLookup } from "../../shared/contract/bridge.js";
 import { planOnce, type PlanningCache } from "./novelai-planning.js";
 
@@ -14,6 +14,7 @@ const rec = (v: unknown): Rec => v && typeof v === "object" && !Array.isArray(v)
 const list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
 const str = (v: unknown) => typeof v === "string" ? v.trim() : "";
 const field = "identity.character_tag";
+const ambiguousForm = /\b(?:cosplay\w*|costume play|disguise\w*|impersonat\w*|look[ -]?alike|original character|oc|namesake|stand[ -]?in)\b/iu;
 const formsKey = (s: unknown) => str(s).toLowerCase();
 const names = (v: unknown) => list(v).map(str).filter(Boolean).slice(0, 5).map((s) => s.slice(0, 96));
 const otherBody = /\b(?:possessed|body swap|borrowed body|occup(?:ied|ying) (?:a |the )?(?:new |other )?body|(?:woman|man|new|female|male|human|young|another|temporary|borrowed|other|old|different) vessel)\b/iu;
@@ -29,8 +30,12 @@ const memory = new WeakMap<BackendServices["imageBytes"], Map<string, Entry>>();
 const stamp = (model: string, key: string, label: string, form: Rec) =>
   JSON.stringify([model, key, label, form.formId ?? form.id, form.label, form.gender, form.humanlike, form.basePromptGroups]);
 
+function castKeys(body: Rec) {
+  return new Set(list(body.illustrations).flatMap((v) => list(rec(v).actor_roster).map((a) => str(rec(a).candidateKey))).filter(Boolean));
+}
+
 function gather(context: unknown, body: Rec, model: string, savedMatches: Map<string, Entry>, verified: Map<string, VerifiedIdentity>): Target[] {
-  const cast = new Set(list(body.illustrations).flatMap((v) => list(rec(v).actor_roster).map((a) => str(rec(a).candidateKey))).filter(Boolean));
+  const cast = castKeys(body);
   const fresh = list(body.generated_actor_proposals).map(rec);
   const candidates = list(rec(context).actorCandidates).map(rec);
   const owners = candidates.length ? readFormOwners(context) : new Map();
@@ -38,13 +43,17 @@ function gather(context: unknown, body: Rec, model: string, savedMatches: Map<st
   for (const key of cast) {
     if (targets.length >= 12) break;
     const owner = owners.get(formsKey(key));
-    const matching = fresh.filter((p) => p.candidateKey === key);
+    const matching = fresh.filter((p) => freshKey(p).toLowerCase() === key.toLowerCase());
     const id = targets.length + 1;
-    if (!owner && matching.length === 1 && /^free_\d+$/u.test(key)) {
+    if (!owner && matching.length === 1 && matching[0]?.candidateKey === key && /^free_\d+$/u.test(key)) {
       const proposal = matching[0]!, profile = rec(proposal.profile);
       const label = str(proposal.label).slice(0, 112), aliases = names(profile.recognitionKeys);
-      if (!label || !Object.keys(profile).length || otherBody.test([label, ...aliases, str(profile.formLabel)].join(" "))) continue;
-      const guess = names(rec(profile.basePromptGroups)[field])[0] ?? "";
+      const description = [label, ...list(profile.recognitionKeys).map(str), str(profile.formLabel)].join(" ");
+      const proposed = list(rec(profile.basePromptGroups)[field]);
+      // An impersonation or a profile with multiple competing identities
+      // cannot independently corroborate a character, even on a direct hit.
+      if (!label || !Object.keys(profile).length || proposed.length > 1 || otherBody.test(description) || ambiguousForm.test(description)) continue;
+      const guess = names(proposed)[0] ?? "";
       targets.push({ key, subject: { id, label, aliases, sex: str(proposal.sex).slice(0, 20), guess } });
       continue;
     }
@@ -83,24 +92,74 @@ function evidence(scene: unknown): string {
   return text.length > 24000 ? text.slice(0, 12000) + "\n[…]\n" + text.slice(-12000) : text;
 }
 
+// Only the generated root is writable. Honor the AM proposal aliases and
+// wrapper depth without admitting an alias as authoritative casting evidence.
+const proposalFields = ["generated_actor_proposals", "generatedActorProposals", "free_actor_proposals", "freeActors"];
+const wrappers = ["data", "result", "response", "output", "content", "message"];
+const groupFields = ["basePromptGroups", "base_prompt_groups", "appearanceGroups"];
+const firstField = (v: Rec, keys: string[]) => keys.find((k) => Object.hasOwn(v, k)) ?? keys[0]!;
+function freshKey(value: unknown) {
+  const p = rec(value);
+  return str(p[firstField(p, ["candidateKey", "candidate_key", "id"])]).normalize("NFKC").trim();
+}
 function withVerifiedTags(reply: Reply, tags: ReadonlyMap<string, VerifiedIdentity>) {
   const body = rec(reply.parsed);
-  if (!Array.isArray(body.generated_actor_proposals)) return reply;
-  let changed = false;
-  const proposals = body.generated_actor_proposals.map((value) => {
-    const p = rec(value), key = str(p.candidateKey), profile = rec(p.profile);
-    if (!/^free_\d+$/u.test(key) || !Object.keys(profile).length) return value;
-    const groups = { ...rec(profile.basePromptGroups) };
-    const match = tags.get(key);
-    if (match && !match.identityKey) groups[field] = [match.tag];
-    else if (field in groups) delete groups[field];
-    else return value;
-    changed = true;
-    return { ...p, profile: { ...profile, basePromptGroups: groups } };
-  });
-  if (!changed) return reply;
-  const parsed = { ...body, generated_actor_proposals: proposals };
-  return { ...reply, parsed, raw: JSON.stringify(parsed) };
+  const seen = new Set<Rec>();
+  const queue = [{ node: body, path: [] as string[] }];
+  while (queue.length) {
+    const { node, path } = queue.shift()!;
+    if (seen.has(node)) continue;
+    seen.add(node);
+    const fieldName = proposalFields.find((k) => Object.hasOwn(node, k));
+    if (!fieldName) {
+      if (path.length < 6) for (const k of wrappers) {
+        if (Object.hasOwn(node, k)) queue.push({ node: rec(node[k]), path: [...path, k] });
+      }
+      continue;
+    }
+    const source = node[fieldName], items = Array.isArray(source) ? source : [source];
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      const key = freshKey(item).toLowerCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    let changed = false;
+    const amended = items.map((item) => {
+      const p = rec(item), key = freshKey(p);
+      if (!/^free_[1-9]\d*$/u.test(key)) return item;
+      const profileKey = firstField(p, ["profile", "characterProfile", "character_profile"]);
+      const profile = rec(p[profileKey]);
+      const groupKey = firstField(profile, groupFields);
+      const groups = { ...rec(profile[groupKey]) };
+      let edit = false;
+      for (const k of Object.keys(groups)) {
+        if (/^identity[._-]character_tag$/u.test(k.normalize("NFKC").trim().toLocaleLowerCase())) {
+          delete groups[k];
+          edit = true;
+        }
+      }
+      const match = tags.get(key);
+      if (match && !match.identityKey && counts.get(key) === 1 && source === body.generated_actor_proposals &&
+          Array.isArray(source) && !path.length && p.candidateKey === key && profileKey === "profile" && Object.keys(profile).length) {
+        groups[field] = [match.tag];
+        edit = true;
+      }
+      if (!edit) return item;
+      changed = true;
+      return { ...p, [profileKey]: { ...profile, [groupKey]: groups } };
+    });
+    if (!changed) return reply;
+    const parsed = { ...body };
+    let target = parsed;
+    for (const k of path) {
+      const child = { ...rec(target[k]) };
+      target[k] = child;
+      target = child;
+    }
+    target[fieldName] = Array.isArray(source) ? amended : amended[0];
+    return { ...reply, parsed, raw: JSON.stringify(parsed) };
+  }
+  return reply;
 }
 
 export interface IdentityDirector {
@@ -138,10 +197,34 @@ export function identityFor(item: Composition, index: number, director?: Identit
   return match;
 }
 
+type Config = GenerateMessageRequest["config"];
+interface StreamCheck {
+  allowed(): Promise<boolean>;
+  claim(request: LlmCompleteRequest, signal: AbortSignal): Promise<LlmCompleteResult | undefined>;
+}
+
+function identityCall(config: Config, purpose: string, instruction: string, input: unknown): LlmCompleteRequest {
+  return {
+    purpose, responseMode: "json", retries: 0,
+    settings: { ...config.analysis, timeoutMs: Math.min(config.analysis.timeoutMs, 40000) },
+    messages: [{ role: "system", content: instruction }, { role: "user", content: JSON.stringify(input) }],
+  };
+}
+
+/** Construct the same private request as the ordinary path, without reading
+ * the verified cache, performing any lookup, or creating a mutable director. */
+export function firstIdentityCall(config: Config, context: unknown, model: string, body: Rec, prose: string) {
+  const targets = gather(context, body, model, new Map(), new Map());
+  if (targets.length !== list(body.generated_actor_proposals).length ||
+    targets.some((t) => t.identityKey) || !targets.some((t) => t.subject.guess)) return;
+  const r = identificationRequest(targets.map((t) => t.subject), evidence(prose));
+  return identityCall(config, r.purpose, r.instruction, r.input);
+}
+
 export function createIdentityDirector(
   services: Pick<BackendServices, "llm" | "imageBytes" | "log">,
   req: Pick<GenerateMessageRequest, "config" | "assertTarget">, context: unknown, model: string, signal: AbortSignal,
-  streamCache?: PlanningCache<IdentityResult>,
+  streamCache?: PlanningCache<IdentityResult>, streamCheck?: StreamCheck,
 ): IdentityDirector | undefined {
   if (!req.config.novelai.artDirection || req.config.novelai.artDirectionIdentity !== true || !supportsTagLookup(model)) return;
   const verified = new Map<string, VerifiedIdentity>();
@@ -166,9 +249,9 @@ export function createIdentityDirector(
     },
     async review(reply, scene, session) {
       const body = rec(reply.parsed);
-      if (!Array.isArray(body.illustrations) || list(body.form_proposals ?? body.formProposals).length) return reply;
       verified.clear();
       fresh.clear();
+      if (!Array.isArray(body.illustrations) || list(body.form_proposals ?? body.formProposals).length) return withVerifiedTags(reply, verified);
       const stop = session instanceof AbortSignal ? AbortSignal.any([signal, session]) : signal;
       const check = async () => {
         stop.throwIfAborted();
@@ -181,24 +264,31 @@ export function createIdentityDirector(
       try {
         const targets = gather(context, body, model, savedMatches, verified);
         const reused = verified.size;
+        // The class-alias path needs a complete collision check. If a saved,
+        // hidden or ineligible actor is missing, withhold class aliases only.
+        // No private library profiles need to be sent to the planner.
+        const castSubjects = targets.length === castKeys(body).size ? targets.map((t) => t.subject) : [];
+        const excerpt = evidence(scene);
         // Prefixes can contain earlier cast members in a different order. Use the
         // candidate, form and proposed identity, not this request's ordinal ID.
         const checked = await planOnce(targets, streamCache, (t) => {
           const { id: _id, ...subject } = t.subject;
-          return JSON.stringify([model, t.key, t.fingerprint, subject]);
+          return JSON.stringify([model, t.key, t.fingerprint, subject, aliasCollisionKey(t.subject, castSubjects, excerpt)]);
         }, async (missing) => {
           stop.throwIfAborted();
-          const result = await resolveIdentities(missing.map((t) => t.subject), evidence(scene), {
-            model,
+          let lookupPermission: Promise<boolean> | undefined;
+          const result = await resolveIdentities(missing.map((t) => t.subject), excerpt, {
+            model, castSubjects,
             copiedNames: new Map(missing.flatMap((t) => t.previousTag ? [[t.subject.id, t.previousTag] as const] : [])),
             ask: async (purpose, instruction, input) => {
               stop.throwIfAborted();
               try {
-                const answer = await services.llm.complete({
-                  purpose, responseMode: "json", retries: 0,
-                  settings: { ...req.config.analysis, timeoutMs: Math.min(req.config.analysis.timeoutMs, 40000) },
-                  messages: [{ role: "system", content: instruction }, { role: "user", content: JSON.stringify(input) }],
-                }, { signal: stop });
+                const request = identityCall(req.config, purpose, instruction, input);
+                if (streamCheck && !await streamCheck.allowed()) return {};
+                stop.throwIfAborted();
+                const early = streamCheck && purpose === "character-identification" ? await streamCheck.claim(request, stop) : undefined;
+                stop.throwIfAborted();
+                const answer = early ?? await services.llm.complete(request, { signal: stop });
                 return answer.parsed;
               } catch {
                 stop.throwIfAborted();
@@ -210,6 +300,8 @@ export function createIdentityDirector(
               stop.throwIfAborted();
               if (unavailable) return [];
               try {
+                if (streamCheck && !await (lookupPermission ??= streamCheck.allowed())) return [];
+                stop.throwIfAborted();
                 return await services.imageBytes.suggestNovelAITags(model, term, stop);
               } catch {
                 // Finish in-flight successes, skip remaining lookups on an outage.

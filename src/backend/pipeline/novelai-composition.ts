@@ -2,6 +2,7 @@ import type { BatchItem } from "../../engine/compose/batch.js";
 import { type ArtDirection, type Shot } from "./novelai-direction.js";
 import type { Span } from "./outfit-visibility.js";
 import { identityFor, type VerifiedIdentity } from "./novelai-identity.js";
+import { visibleFaceMarks } from "./novelai-face-marks.js";
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => v && typeof v === "object" && !Array.isArray(v) ? v as Rec : {};
@@ -176,7 +177,8 @@ export function project(item: BatchItem, next: Projection): BatchItem {
 /** Preserve the wardrobe boundary, links and action verbatim. Only prune
  * generated appearance fragments that the engine itself attributed to this
  * actor. Offer details to the group painter without changing the library. */
-export function identifyPrompt(prompt: string, range: unknown, identity: VerifiedIdentity, ledger: unknown, actorId: string) {
+export function identifyPrompt(prompt: string, range: unknown, identity: VerifiedIdentity, ledger: unknown, actorId: string,
+  framing?: { shared: string[]; negative: string }) {
   const head = prompt.split("\n")[0]!;
   const outfit = span(range, head);
   const at = outfit?.start ?? (rec(range).start === rec(range).end ? rec(range).start : undefined);
@@ -205,16 +207,28 @@ export function identifyPrompt(prompt: string, range: unknown, identity: Verifie
       original.filter((v) => v.includes(prior)).length !== 1 || original.includes(identity.tag))) return;
   if (base.some((v) => v !== identity.tag && v.includes(identity.tag))) return;
   const signature = identity.signature.filter((v) => !original.slice(base.length).includes(v));
-  // A "hug from behind" is an interaction, not a request for a back view.
+  const caption = prompt.slice(head.length).trim();
+  // Keep the original signature replacement policy separate from the stricter
+  // visibility test for extra marks. Otherwise a weighted rear view can undo
+  // the verified hair/eye correction and restore the provisional appearance.
   const hidden = original.slice(base.length).some((v) => /^(?:back view|from behind|faceless|head out of frame|cropped head|headless|face hidden|closed visor)$/iu.test(v))
-    || /\b(?:back to (?:us|the camera)|face (?:fully )?hidden|head out of frame|closed visor)\b/iu.test(prompt.slice(head.length));
+    || /\b(?:back to (?:us|the camera)|face (?:fully )?hidden|head out of frame|closed visor)\b/iu.test(caption);
   const replace = new Set(rows.filter((r) => /^base\.(?:hair\.|eyes\.|head\.other|body\.(?:skin|build|proportions|breast_size))/u.test(str(r.semanticId)))
     .map((r) => str(r.value)));
   const remaining = base.filter((v) => v !== prior);
   remaining.splice(0, start);
   const emphasize = !hidden && signature.length >= 3 && base.some((v) => replace.has(v));
-  // Existing profiles remain available as inventory, including user edits.
-  const keep = emphasize && !identity.identityKey ? remaining.filter((v) => !replace.has(v)) : remaining;
+  // A newly verified identity can replace whole AM appearance groups. Keep
+  // distinctive, already-applied face details that would otherwise disappear.
+  // Existing profiles and manually weighted details stay intact.
+  let keep = remaining;
+  if (emphasize && !identity.identityKey) {
+    const marks = rows.filter((r) => /^base\.(?:head\.other|eyes\.structure)$/u.test(str(r.semanticId)))
+      .map((r) => str(r.value)).filter((s) => remaining.includes(s) && !signature.includes(s));
+    const retained = framing && marks.length ? visibleFaceMarks(marks, fragments(head.slice(outfit?.end ?? at)), caption,
+      [...framing.shared, ...original.slice(base.length)], framing.negative) : [];
+    keep = remaining.filter((v) => !replace.has(v) || retained.includes(v));
+  }
   const tags = [...new Set([...role, identity.tag, ...age, ...(emphasize ? signature : []), ...keep])];
   const lead = tags.join(", ") + (head.length > at ? ", " : "");
   const segment = { start: lead.length, end: lead.length + (outfit ? outfit.end - outfit.start : 0) };
@@ -233,11 +247,13 @@ function composition(item: Composition, run: ArtDirection): Projection | undefin
   const next = shot ? composeShot(plan.globalPositive, plan.negativePrompt, segments, executed, shot)
     : { positive: plan.globalPositive, negative: plan.negativePrompt, segments };
   const outfits = { ...rec(segments.outfits) };
-  const prompts = plan.characters.map(({ prompt, actorId }, i) => {
+  const prompts = plan.characters.map(({ prompt, actorId, uc }, i) => {
     const key = "actor_" + (i + 1);
     const identity = identityFor(item, i, run.identities);
     if (identity && actorId) {
-      const applied = identifyPrompt(prompt, outfits[key], identity, executed.ledger, actorId);
+      const applied = identifyPrompt(prompt, outfits[key], identity, executed.ledger, actorId, {
+        shared: [next.positive], negative: [plan.negativePrompt, uc].join(", "),
+      });
       if (applied) {
         prompt = applied.prompt;
         if (applied.segment) outfits[key] = applied.segment;

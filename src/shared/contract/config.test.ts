@@ -36,11 +36,14 @@ type AnyRec = Record<string, any>;
 
 describe("config defaults", () => {
   test("NovelAI art direction is opt-in and its options round-trip in the model settings", () => {
-    const options = { artDirection: true, artDirectionContext: true, artDirectionRefine: false };
+    const options = { artDirection: true, artDirectionContext: true, artDirectionRefine: false, artDirectionIdentity: true, artDirectionEarly: true };
     const config = normalizeConfig({ novelai: options });
     expect(mergeStoredConfig(splitConfigForStorage(config)).novelai).toMatchObject(options);
-    expect(normalizeConfig({ novelai: { artDirection: "false", artDirectionRefine: 1 } }).novelai).toEqual(DEFAULT_CONFIG.novelai);
+    expect(normalizeConfig({ novelai: { artDirection: "false", artDirectionRefine: 1, artDirectionEarly: "true" } }).novelai).toEqual(DEFAULT_CONFIG.novelai);
     expect(DEFAULT_CONFIG.novelai.artDirection).toBeUndefined();
+    expect(DEFAULT_CONFIG.novelai.artDirectionIdentity).toBeUndefined();
+    expect(DEFAULT_CONFIG.novelai.artDirectionEarly).toBeUndefined();
+    expect(normalizeConfig({ novelai: { artDirectionEarly: false } }).novelai.artDirectionEarly).toBe(false);
   });
 
   test("normalize({}) equals DEFAULT_CONFIG and is idempotent", () => {

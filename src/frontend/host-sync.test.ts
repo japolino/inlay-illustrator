@@ -35,10 +35,13 @@ describe("host connection signals", () => {
     ready.show("visible");
     expect(ready.app.reconnects).toBe(0);
     const realNow = Date.now;
-    const hiddenAt = realNow();
-    ready.show("hidden");
-    Date.now = () => hiddenAt + RESYNC_AFTER_HIDDEN_MS;
+    // Drive both events with the same clock. A real tick between capturing
+    // the timestamp and dispatching "hidden" used to shorten this interval.
+    let now = realNow();
+    Date.now = () => now;
     try {
+      ready.show("hidden");
+      now += RESYNC_AFTER_HIDDEN_MS;
       ready.show("visible");
     } finally {
       Date.now = realNow;

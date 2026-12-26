@@ -53,6 +53,41 @@ describe("identity director boundaries", () => {
     expect(fx.llmRequests).toHaveLength(1);
   });
 
+  test("a disguised profile or conflicting tag list cannot be rebound by a direct planner hit", async () => {
+    for (const kind of ["cosplay", "look-alike", "original character", "two competing tags"]) {
+      const { director, fx, calls } = make();
+      const p = proposal();
+      if (kind === "two competing tags") p.profile.basePromptGroups[field] = [tag, "sirius (azur lane)"];
+      else p.profile.formLabel = kind;
+      fx.llmReplies.push({ cast: [known] });
+      const result = await director.review(reply([p]), "Sirius waves.");
+      expect(JSON.parse(result.raw).generated_actor_proposals[0].profile.basePromptGroups[field]).toBeUndefined();
+      expect(fx.llmRequests).toHaveLength(0);
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  test("a new uninspectable roster member invalidates a class-only hit from an earlier block", async () => {
+    const { fx, req, ctrl } = make();
+    const cache = new Map();
+    const build = () => createIdentityDirector(fx.services, req, {}, model, ctrl.signal, cache)!;
+    const p = proposal("Archer EMIYA");
+    p.profile.recognitionKeys = ["EMIYA", "Archer"];
+    p.profile.basePromptGroups[field] = ["archer (fate)"];
+    const first = { cast: [{ id: 1, name: "EMIYA", series: "fate", variant: "archer", tag: "archer (fate)" }] };
+    fx.llmReplies.push(first, { choices: [{ id: 1, index: 1, bearer: "EMIYA" }] }, first);
+    let calls = 0;
+    fx.services.imageBytes.suggestNovelAITags = async () => { calls++; return ["archer (fate)"]; };
+    const one = await build().review(reply([p]), "Archer EMIYA moves.");
+    expect(JSON.parse(one.raw).generated_actor_proposals[0].profile.basePromptGroups[field]).toEqual(["archer (fate)"]);
+    const second = reply([p]);
+    second.parsed.illustrations[0]!.actor_roster.push({ actorId: "actor_2", candidateKey: "unresolved" });
+    const two = await build().review(second, "Archer EMIYA moves. Another servant appears.");
+    expect(JSON.parse(two.raw).generated_actor_proposals[0].profile.basePromptGroups[field]).toBeUndefined();
+    expect(calls).toBe(1);
+    expect(fx.llmRequests).toHaveLength(3);
+  });
+
   test("the same name does not transfer the prior body to a vessel, a persona, or a new form proposal", async () => {
     const { director, calls, fx } = make();
     const vessel = await director.review(reply([proposal("Sirius — young woman vessel")]), "");
@@ -61,7 +96,9 @@ describe("identity director boundaries", () => {
     expect(await director.review(persona, "")).toBe(persona);
     const restart = reply();
     Object.assign(restart.parsed, { form_proposals: [{ label: "After transformation" }] });
-    expect(await director.review(restart, "")).toBe(restart);
+    const checkedRestart = await director.review(restart, "");
+    expect(JSON.parse(checkedRestart.raw).form_proposals).toEqual([{ label: "After transformation" }]);
+    expect(JSON.parse(checkedRestart.raw).generated_actor_proposals[0].profile.basePromptGroups[field]).toBeUndefined();
     expect(calls).toEqual([]);
     expect(fx.llmRequests).toHaveLength(0);
   });
@@ -202,5 +239,50 @@ describe("projection", () => {
   test("a refiner cannot turn an indoor night scene into an outdoor daytime one", () => {
     expect(consistentSetting(["day", "outdoors", "night", "stone floor", "overhead view"], ["indoors", "night", "polished wooden floor"]))
       .toEqual(["night", "overhead view"]);
+  });
+});
+
+describe("NovelAI checks across accepted generated-profile spellings", () => {
+  test("keeps sibling fields when a verified tag replaces an alias in a fresh profile", async () => {
+    for (const groupName of ["basePromptGroups", "base_prompt_groups", "appearanceGroups"]) {
+      const { director, fx } = make();
+      fx.llmReplies.push({ cast: [known] });
+      const original = reply();
+      const p = original.parsed.generated_actor_proposals[0]!.profile;
+      const { basePromptGroups, ...rest } = p;
+      const supplied = { ...rest, [groupName]: { identity_character_tag: ["wrong"], "hair.color": ["silver hair"], "eyes.color": ["purple eyes"] } };
+      const before = { ...original.parsed, generated_actor_proposals: [{ ...proposal(), profile: supplied }] };
+      const snapshot = structuredClone(before);
+      const answer = await director.review({ parsed: before, raw: JSON.stringify(before) }, "Sirius from Re:Zero");
+      const profile = JSON.parse(answer.raw).generated_actor_proposals[0].profile;
+      expect(profile[groupName]).toEqual({ [field]: [tag], "hair.color": ["silver hair"], "eyes.color": ["purple eyes"] });
+      if (groupName !== "basePromptGroups") expect(profile.basePromptGroups).toBeUndefined();
+      expect(before).toEqual(snapshot);
+    }
+  });
+  test("nested alternate keys and singletons cannot pass through an unverified character tag", async () => {
+    for (const key of ["candidate_key", "id"]) {
+      const { director, calls } = make();
+      const profile = { base_prompt_groups: { identity_character_tag: ["wrong"], "hair.color": ["silver hair"] } };
+      const inner = { [key]: "free_1", name: "Sirius", character_profile: profile };
+      const body = { result: { data: { freeActors: inner } }, notes: { identity_character_tag: ["untouched"] } };
+      const result = await director.review({ parsed: body, raw: JSON.stringify(body) }, "");
+      const parsed = JSON.parse(result.raw);
+      expect(parsed.result.data.freeActors.character_profile.base_prompt_groups).toEqual({ "hair.color": ["silver hair"] });
+      expect(parsed.notes).toEqual(body.notes);
+      expect(profile.base_prompt_groups.identity_character_tag).toEqual(["wrong"]);
+      expect(calls).toEqual([]);
+    }
+  });
+  test("two spellings of the same free key fail closed before lookup", async () => {
+    const { director, calls } = make();
+    const body = reply().parsed;
+    const alt = { candidate_key: "free_1", characterProfile: { appearanceGroups: { [field]: ["other"] } } };
+    const parsed = { ...body, generated_actor_proposals: [proposal(), alt] };
+    const result = await director.review({ parsed, raw: JSON.stringify(parsed) }, "");
+    const rows = JSON.parse(result.raw).generated_actor_proposals;
+    expect(rows[0].profile.basePromptGroups[field]).toBeUndefined();
+    expect(rows[1].characterProfile.appearanceGroups[field]).toBeUndefined();
+    expect(calls).toEqual([]);
   });
 });

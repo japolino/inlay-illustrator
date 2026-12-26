@@ -2,7 +2,7 @@
 
 Inlay preserves character tags with a colon in the parenthesized series name by default. For example, a character tag ending in `(re:zero)` survives catalog validation, including during Simultaneous generation. This works locally, requires no extra calls and leaves the rules for other catalog fields intact.
 
-For creative controls, open **Inlay Illustrator → Settings → Image model** with a NovelAI V5 image connection selected. All four switches start off. **Art direction** enables shot composition and reveals three independent options. Turn it off to bypass all three while keeping your choices for later.
+For creative controls, open **Inlay Illustrator → Settings → Image model** with a NovelAI V5 image connection selected. All switches start off. **Art direction** enables shot composition and reveals three independent options. **Verify character tags** also reveals **Start verification early**. Turning off a parent switch bypasses its options while keeping your choices for later.
 
 ## Simultaneous generation
 
@@ -26,9 +26,21 @@ An open Lumiverse tab sends short candidate tag or name queries and the image mo
 
 Inlay saves confirmed tags in new automatic profiles. With an existing automatic, untagged single-form character, it applies the tag to the render and leaves the stored profile alone. A single plain tag that copies the automatic profile’s full name is also eligible for a spelling check. Inlay keeps an exact autocomplete match. If none exists, a correction needs a unique close spelling and a second planner vote. The correction applies to the render only. Manual profiles, custom aliases, qualified tags, personas and multiple saved forms stay under your control.
 
+Some catalog tags use a role shared by several characters, such as `archer (fate)`. For a new character Inlay can check such an alias when the full label, recognition keys, proposed tag and planner agree on the person and role. It requires an exact catalog hit and a separate planner vote naming the depicted incarnation. A conflicting cast member, a different form or an uncertain vote blocks that match. Inlay does not add alternative names to the library from autocomplete.
+
 The same user can reuse verified matches for unchanged automatic forms for up to an hour in memory. A restart clears the cache. A saved character tag remains available even when you turn the switch off. Edit the character’s identity group to override it.
 
 The renderer keeps the confirmed tag with its actor and can favor a few defining features over generic anatomy. The planner may still misidentify an ambiguous name. A correct tag cannot force a particular costume, age, expression, pose or likeness in every seed.
+
+When a verified actor’s face is clearly visible, Inlay can keep up to two distinctive details already present in the actor’s appearance, such as freckles or a facial scar. This works even when group refinement is off. It adds no model calls. The extra details exclude colors and respect hidden faces, cropped shots and negative prompts.
+
+### Start verification early
+
+This switch requires **Verify character tags**. In Simultaneous, the configured planner can start identifying the cast before the first illustration block closes. It receives the opening paragraph and short names, aliases, sex and proposed tags for up to four new characters. The early check excludes previous messages, library descriptions, wardrobe and camera instructions. Public autocomplete, image requests and library updates still wait for the ordinary processing of the completed block.
+
+Only a continuous, ordinary reply with a single plain opening paragraph, a complete new roster and a proposed character tag qualifies. Existing casts, Continue, incomplete rosters and other layouts use normal timing. An exact match of the private request and planner route lets the completed scene reuse the pending or finished check. A valid empty result counts as a completed check.
+
+Inlay discards a mismatched answer and cancels pending work on interruption, a gap in the stream or a changed target. A failed or mismatched early check can require one ordinary planner call. The provider may charge for text it has already received, including a partial reply that never finishes. Leave this option off to send only completed blocks for verification.
 
 ## Refine group scenes
 

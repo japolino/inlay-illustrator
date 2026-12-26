@@ -11,6 +11,7 @@ import type { GenerateMessageRequest } from "./generate.js";
 import { sceneMatches } from "./novelai-cast.js";
 import { inkStyle } from "./novelai-composition.js";
 import { ArtDirection, directChatContract } from "./novelai-direction.js";
+import { EarlyIdentity, verificationMode } from "./novelai-early.js";
 import type { IdentityResult } from "./novelai-identification.js";
 import { createIdentityDirector } from "./novelai-identity.js";
 import type { PlanningCache } from "./novelai-planning.js";
@@ -27,6 +28,7 @@ export interface ChatArt {
   monochrome: boolean;
   nearby: boolean;
   checks?: PlanningCache<IdentityResult>;
+  early?: EarlyIdentity;
   frames?: PlanningCache<Rec>;
 }
 
@@ -40,7 +42,9 @@ export function startChatArt(config: InlayConfig, target: ResolvedImageTarget, s
     connection: target.connectionId,
     monochrome: inkStyle(medium),
     nearby: options.artDirectionContext === true,
-    ...(options.artDirectionIdentity === true && supportsTagLookup(target.model) ? { checks: new Map() } : {}),
+    ...(options.artDirectionIdentity === true && supportsTagLookup(target.model) ? {
+      checks: new Map(), ...(options.artDirectionEarly === true && { early: new EarlyIdentity() }),
+    } : {}),
     ...(options.artDirectionRefine === true ? { frames: new Map() } : {}),
   };
 }
@@ -75,9 +79,22 @@ export async function prepareChatArt(
 ) {
   const { signal, config } = req;
   if (config.novelai.artDirection !== true || art.model !== target.model || art.connection !== target.connectionId ||
-    target.lumiverseProvider !== "novelai" || !target.isNovelAIV5) return;
+    target.lumiverseProvider !== "novelai" || !target.isNovelAIV5) {
+    art.early?.cancel();
+    return;
+  }
   signal.throwIfAborted();
-  const identities = art.checks ? createIdentityDirector(services, req, context, target.model, signal, art.checks) : undefined;
+  const early = art.early;
+  if (early && (config.novelai.artDirectionEarly !== true || config.novelai.artDirectionIdentity !== true)) early.cancel();
+  const identities = art.checks ? createIdentityDirector(services, req, context, target.model, signal, art.checks,
+    early ? {
+      async allowed() {
+        const mode = await verificationMode(services, config, art);
+        if (mode !== "early") early.cancel();
+        return !!mode;
+      },
+      claim: (request, stop) => early.claim(services, request, stop),
+    } : undefined) : undefined;
   const direction = new ArtDirection(art.monochrome, undefined, undefined, identities);
   // The combined payload has real paragraph numbers, including on Continue
   // and after alignment. Extract art notes before AM validates the scene.

@@ -11,17 +11,21 @@ const instruction = { slot: 12, ...focal, subjects: [
   { id: 2, x: 0.76, y: 0.32, keep: [1, 3], tags: ["surprised"], caption: "Her hand stops above the hot porcelain." },
   { id: 1, x: 0.28, y: 0.68, keep: [1, 3], tags: ["reaching"], caption: "Her sleeve makes a diagonal across the table." },
 ] };
-const make = (useCoords = true, automatic = false) => {
-  const run = new ArtDirection(false);
+const details = ["bandaged face", "one eye visible", "blue eyes", "scar across nose"];
+const make = (useCoords = true, automatic = false, indices?: number[]) => {
+  const match = { key: "free_1", tag: "sirius (re:zero)", signature: indices?.map((i) => details[i - 1]!) ?? [] };
+  const run = new ArtDirection(false, undefined, undefined, indices ? {
+    verified: new Map(indices.length ? [[match.key, match]] : []), review: async (reply) => reply,
+  } : undefined);
   run.shots.set(12, focal);
   run.beats.set(12, "The same cup.");
   const art = "1.2::artist:first, artist:second::";
   const prefix = "2girls, ";
-  const people = ["mary", "rose"];
+  const people = [indices ? match.tag : "mary", "rose"];
   const outfits: Record<string, unknown> = {};
   const characters = people.map((name, i) => {
     const actorId = "actor_" + (i + 1);
-    const base = "female, " + name + ", black hair, ";
+    const base = "female, " + name + ", " + (indices && !i ? details.join(", ") : "black hair") + ", ";
     const outfit = "round glasses, blue blouse";
     outfits[actorId] = { start: base.length, end: base.length + outfit.length };
     return { actorId, prompt: base + outfit + ", standing", uc: "uc-" + name, centerX: 0.5, centerY: 0.5 };
@@ -32,10 +36,11 @@ const make = (useCoords = true, automatic = false) => {
   ];
   const item = {
     decision: { slot_number: 12, v5_interaction_led: {
-      normalizedGraph: { presentationMode: "single-frame", systemDirection: { execution: { directionId: "default" } } },
+      normalizedGraph: { presentationMode: "single-frame", systemDirection: { execution: { directionId: "default" } },
+        actors: [{ actorId: "actor_1", candidateKey: match.key, formId: "form_default" }] },
       executedPromptPlan: { ledger },
     } },
-    actors: characters.map(({ actorId }) => ({ actorId })),
+    actors: characters.map(({ actorId }) => ({ actorId, kind: "character", selectedFormId: "form_default" })),
     providerRef: { providerId: "novelai" },
     promptPlan: { globalPositive: prefix + art + ", bakery, counter", negativePrompt: "no text", characters, width: 832, height: 1216 },
     promptSegments: { artistPositive: { start: prefix.length, end: prefix.length + art.length }, outfits },
@@ -202,5 +207,61 @@ describe("split group preparation", () => {
     expect((await refine([changed]))[0]).toBe(changed);
     expect(requests.length).toBe(1);
     refine.close();
+  });
+});
+
+describe("visible markers for verified group actors", () => {
+  const example = (caption: string, tags = ["face focus"], indices = [1, 2, 3, 4], scene = ["close-up"], keep = [6]) => {
+    const { frame } = make(true, false, indices);
+    const note = structuredClone(instruction);
+    note.tags = scene;
+    Object.assign(note.subjects.find((row) => row.id === 1)!, { keep, tags, caption });
+    const before = structuredClone(note);
+    const result = renderFrame(frame, note);
+    expect(note).toEqual(before);
+    return result;
+  };
+  test("restores at most two local face marks and keeps the outfit and coordinates", () => {
+    const result = example("Her face is clearly visible above the cup.")!;
+    const cfg = result.createNovelAIConfig("42");
+    const prompt = cfg.characterPrompts![0]!.prompt;
+    expect(prompt).toContain("bandaged face, one eye visible, blue blouse");
+    expect(prompt).not.toContain("blue eyes");
+    expect(prompt).not.toContain("scar across nose");
+    expect(cfg.characterPrompts![0]).toMatchObject({ centerX: 0.28, centerY: 0.68 });
+    expect(cfg.characterPrompts![1]!.prompt).not.toContain("bandaged face");
+  });
+  test("an ambiguous crop, missing confirmation, or a head occlusion prevents additions", () => {
+    const text = "Her face is clearly visible above the cup.";
+    for (const result of [
+      example("Her hands close around the cup."),
+      example("No face visible in this crop."),
+      example(text, ["looking at viewer"], [], ["portrait"]),
+      example(text, ["looking at viewer"], [1, 2], ["from behind"]),
+      example(text, ["hand focus", "face focus"]),
+      example(text, ["portrait", "looking at viewer", "masked"]),
+      example(text, ["portrait", "looking at viewer", "facing away"]),
+      example(text, ["portrait", "looking at viewer", "head out of frame"]),
+      example(text, ["face focus"], [1, 2], ["extreme close-up"]),
+      example(text, ["reaching"]),
+      example("Her face is visible on a poster behind the masked customer."),
+    ]) {
+      const prompt = result!.promptPlan.characters[0]!.prompt;
+      expect(prompt).not.toContain("bandaged face");
+      expect(prompt).toContain("blue blouse");
+    }
+  });
+  test("explicit selections and invalid indices retain the original behavior", () => {
+    const caption = "Her face is clearly visible.";
+    const mark = example(caption, ["face focus"], [1, 2], ["close-up"], [2, 6])!;
+    expect(mark.promptPlan.characters[0]!.prompt).toContain("one eye visible");
+    expect(mark.promptPlan.characters[0]!.prompt).not.toContain("bandaged face");
+    expect(example(caption, ["face focus"], [1], ["close-up"], [9])).toBeUndefined();
+    expect(example(caption, ["face focus"], [1], ["close-up"], [])).toBeUndefined();
+  });
+  test("retaining a nose scar never restores the omitted glasses", () => {
+    const result = example("She watches the viewer over her cup.", ["portrait", "looking at viewer"], [4])!;
+    expect(result.promptPlan.characters[0]!.prompt).toContain("scar across nose, blue blouse");
+    expect(result.promptPlan.characters[0]!.prompt).not.toContain("round glasses");
   });
 });
