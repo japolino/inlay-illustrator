@@ -101,6 +101,18 @@ describe("chat side (DOM, dev mock)", () => {
     send("ready");
     const img = await until(() => wrapper.querySelector("img"));
     expect(img.getAttribute("src")).toBe("/api/v1/image-gen/results/ready");
+    // A theme's normal image spacing must stay outside the fixed-size frame.
+    const theme = doc.createElement("style");
+    theme.textContent = '[data-message-id] img { margin: 34px 0; }';
+    doc.body.appendChild(theme);
+    const other = doc.createElement("img");
+    bubble.appendChild(other);
+    for (const image of [img, q(".inlay-illustrator-frame > img.inlay-illustrator-img")!]) {
+      const css = doc.defaultView!.getComputedStyle(image);
+      expect(css.marginTop).toBe("0px");
+      expect(css.marginBottom).toBe("0px");
+    }
+    expect(doc.defaultView!.getComputedStyle(other).marginTop).toBe("34px");
     expect(wrapper.firstElementChild?.getAttribute("style")).toBe(style);
     const frame = wrapper.firstElementChild;
     Object.assign(preview, { width: 1024, height: 576 });

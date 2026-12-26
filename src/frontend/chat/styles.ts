@@ -127,6 +127,9 @@ export const CHAT_SIDE_CSS = String.raw`
   opacity: 0;
   transition: opacity .16s ease;
 }
+/* The wrapper already provides the spacing. Prose image margins inside
+   a fixed-ratio frame expose its background and clip the opposite edge. */
+.inlay-illustrator-frame > img.inlay-illustrator-img { margin: 0 !important; }
 /* Host prose CSS caps message images (max-height: var(--prose-image-max-height, 240px)); blocks baked before the inline
    max-height:none fix still need this override. height:auto: the frame has the image's ratio, so the image fills it
    without a percentage height (which some hosts leave unresolved). */

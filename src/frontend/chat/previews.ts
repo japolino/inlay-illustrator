@@ -286,6 +286,8 @@ export function createPreviewLayer(
     image.height = p.height;
     image.decoding = "async";
     image.style.cssText = "position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;object-fit:contain;background:Canvas;opacity:0;transition:opacity .15s";
+    // Keep the image flush with the frame even when prose adds spacing.
+    image.style.setProperty("margin", "0", "important");
     const show = () => {
       // A host redraw can detach the frame during decode. It will be
       // reattached with the same image, which won't fire load a second time.
