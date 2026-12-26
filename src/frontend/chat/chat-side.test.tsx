@@ -7,7 +7,7 @@ import { createFullMockBackend } from "../dev/mock/index.js";
 import { mockChat } from "../dev/mock/chat.js";
 import { renderChatFixture } from "../dev/chat-fixture.js";
 import { createChatSide, type ChatSideController, type ChatSideOptions } from "./controller.js";
-import { capturePosition } from "./previews.js";
+import { capturePosition, createPreviewLayer } from "./previews.js";
 import { runtimeCornerPreference } from "./corner.js";
 import { createZoomViewer, type ZoomViewer } from "../zoom/index.js";
 
@@ -158,6 +158,8 @@ describe("chat side (DOM, dev mock)", () => {
     const asset = '<span class="_proseImageWrap_1"><img src="/api/v1/images/alice" data-lightbox></span>';
     const html = '<article data-message-id="live" data-part="streaming"><img class="avatar" src="/api/v1/images/avatar">' +
       '<div data-component="MessageContent" data-message-streaming="true"><p>At the gate.</p><p>' + asset + '</p>' +
+      '<div class="image-container" style="background-image: url(&quot;/api/v1/images/alice&quot;);height:510px" tabindex="0">\n</div>' +
+      '<div class="themed" style="background-image:url(/api/v1/images/paper)">Dialogue</div>' +
       '<img class="raw" src="alice"><p>She waved.</p><img data-lightbox class="link" src="https://example.org/foo"></div></article>';
     row.innerHTML = html + html.replace('id="live"', 'id="other"').replace('part="streaming"', 'part="character"');
     const display = (selector: string) => doc.defaultView!.getComputedStyle(row.querySelector(selector)!).display;
@@ -170,12 +172,20 @@ describe("chat side (DOM, dev mock)", () => {
     doc.body.appendChild(row);
     expect(display("span img[data-lightbox]")).toBe("none");
     expect(display(".raw")).toBe("none");
+    expect(display(".image-container")).toBe("none");
+    expect(display(".themed")).not.toBe("none");
+    expect(display('[data-message-id="other"] .image-container')).not.toBe("none");
     expect(display(".avatar")).not.toBe("none");
     expect(display(".link")).not.toBe("none");
     expect(display('[data-message-id="other"] span img')).not.toBe("none");
     r.mock.emit("generation.progress", { ...waiting, phase: "streaming-preview", completedSlots: 1,
       previews: [{ slotId: "c", slotIndex: 0, before: "At the gate.", after: "She waved.", width: 832, height: 1216, imageId: "arrival" }] });
     const img = await until(() => row.querySelector<HTMLImageElement>("[data-ii-preview] img"));
+    // Lumiverse's nodeKey uses the id of each non-image sibling. A card
+    // tile and a preview must never be candidates for the same node.
+    const preview = img.closest("[data-ii-preview]")!;
+    expect(!!preview.id).toBe(true);
+    expect(preview.id).not.toBe(row.querySelector(".image-container")!.id);
     // Re-render the whole message while the image is detached and finishes decoding.
     row.innerHTML = html.replace("alice", "alice2");
     Object.defineProperty(img, "decode", { value: undefined });
@@ -192,6 +202,7 @@ describe("chat side (DOM, dev mock)", () => {
     r.host.emitHostEvent("MESSAGE_SWIPED", { message: { id: "live", swipe_id: 1 } });
     r.chat.reconcileNow();
     expect(display("span img[data-lightbox]")).not.toBe("none");
+    expect(display(".image-container")).not.toBe("none");
   });
 
   test("restores native assets on cancellation and leaves Show alone", async () => {
@@ -259,6 +270,95 @@ describe("chat side (DOM, dev mock)", () => {
     place(25);
     partial();
     expect(scroller.scrollTop).toBe(165);
+  });
+
+  test("leaves the virtual tail and saved rows to Lumiverse, even across handoff", () => {
+    const scroller = doc.createElement("div");
+    scroller.dataset.chatScroll = "true";
+    scroller.innerHTML = '<article data-virtual-index="1" data-message-id="staged"><div data-message-streaming="true"><p>Story</p></div></article>';
+    doc.body.appendChild(scroller);
+    let height = 1000, y = 5;
+    Object.defineProperties(scroller, { clientHeight: { value: 250 }, scrollHeight: { get: () => height } });
+    scroller.querySelector("p")!.getBoundingClientRect = () => ({ top: y, bottom: y + 30 } as DOMRect);
+    scroller.scrollTop = 750;
+    const follow = capturePosition(scroller, true);
+    height += 510;
+    follow();
+    expect(scroller.scrollTop).toBe(750);
+    scroller.scrollTop = 300;
+    const reading = capturePosition(scroller, true);
+    y += 90;
+    reading();
+    expect(scroller.scrollTop).toBe(390);
+    scroller.querySelector("div")!.removeAttribute("data-message-streaming");
+    const saved = capturePosition(scroller, true);
+    y += 90;
+    reading();
+    saved();
+    expect(scroller.scrollTop).toBe(390);
+  });
+
+  test("a preview below an older message cannot drag the reader down on a late virtual resize", async () => {
+    const previews = createPreviewLayer((target, where) =>
+      target.insertAdjacentElement(where, doc.createElement("div"))!, el => el.remove());
+    const list = doc.createElement("div");
+    list.dataset.chatScroll = "true";
+    list.innerHTML = '<article data-virtual-index="1" data-message-id="earlier"><p>Keep reading here.</p></article>' +
+      '<article data-virtual-index="2" data-message-id="tail" data-part="streaming"><div data-message-streaming="true"><p>The docks.</p></div></article>';
+    doc.body.appendChild(list);
+    Object.defineProperties(list, { clientHeight: { value: 240 }, scrollHeight: { value: 2400 } });
+    list.scrollTop = 350;
+    const first = list.querySelector("p")!;
+    first.getBoundingClientRect = () => ({ top: 360 - list.scrollTop, bottom: 440 - list.scrollTop } as DOMRect);
+    previews.sync([{ bubble: list.lastElementChild!, blocks: [], job: { jobId: "stream:tail", chatId: "chat-1", messageKey: "illustration:tail@0",
+      attemptKind: "automatic", status: "running", phase: "streaming-preview", progress: { label: "Ready" },
+      requestedCount: 1, completedSlots: 1, failedSlots: 0, canRetry: false, canRestart: false,
+      previews: [{ slotId: "slot", slotIndex: 0, before: "The docks.", after: "", width: 600, height: 800, imageId: "dock" }] } }], 70);
+    // The list measures a newly inserted row on the following frame.
+    list.scrollTop += 640;
+    list.dispatchEvent(new doc.defaultView!.Event("scroll"));
+    try {
+      await new Promise(resolve => win.requestAnimationFrame(resolve));
+      expect(list.scrollTop).toBe(350);
+      expect(first.getBoundingClientRect().top).toBe(10);
+      expect(list.querySelectorAll("[data-ii-preview] img")).toHaveLength(1);
+      list.dispatchEvent(new doc.defaultView!.Event("wheel"));
+      list.scrollTop = 525;
+      await new Promise(resolve => win.requestAnimationFrame(resolve));
+      expect(list.scrollTop).toBe(525);
+    } finally {
+      previews.destroy();
+    }
+  });
+
+  test("a wheel gesture prevents a redraw from reclaiming the reader's scroll position", async () => {
+    const r = rig();
+    await r.app.init();
+    const list = doc.createElement("div");
+    list.dataset.chatScroll = "true";
+    list.innerHTML = '<article data-message-id="reading" data-part="streaming"><p>A small boat.</p></article>';
+    doc.body.appendChild(list);
+    Object.defineProperty(list, "clientHeight", { value: 240 });
+    Object.defineProperty(list, "scrollHeight", { value: 1200 });
+    list.scrollTop = 350;
+    const measure = (top: number) => {
+      list.querySelector("p")!.getBoundingClientRect = () => ({ top, bottom: top + 60 } as DOMRect);
+    };
+    measure(10);
+    r.mock.emit("generation.progress", { jobId: "stream:read", chatId: "chat-1", messageKey: "illustration:reading@0",
+      attemptKind: "automatic", status: "running", phase: "streaming-preview", progress: { label: "Ready" },
+      requestedCount: 1, completedSlots: 1, failedSlots: 0, canRetry: false, canRestart: false,
+      previews: [{ slotId: "slot", slotIndex: 0, before: "A small boat.", after: "", width: 600, height: 800, imageId: "boat" }] });
+    await until(() => list.querySelector("[data-ii-preview]"));
+    list.dispatchEvent(new doc.defaultView!.Event("wheel"));
+    list.querySelector("article")!.innerHTML = "<p>A small boat.</p>";
+    measure(30);
+    r.chat.reconcileNow();
+    list.scrollTop = 290;
+    measure(90);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(list.scrollTop).toBe(290);
+    expect(list.querySelectorAll("[data-ii-preview]")).toHaveLength(1);
   });
 
   test("footer generate starts a job, shows busy, and the new revision arrives", async () => {

@@ -17,6 +17,11 @@ export function nativeAssetStyle(messageIds: string[]): string {
     const local = 'img[src*="/api/v1/images/"]';
     rules.push(body + ' ' + local + outside + ',' +
       body + ' img:not([data-lightbox],[src*="/api/v1/image-gen/"])' + outside + '{display:none!important}');
+    // Risu display scripts can replace <img="..."> with a focusable
+    // 510px background tile. Hide the tile itself, not a parent paragraph.
+    // Leave other backgrounds alone (e.g. themed dialogue boxes).
+    const tile = '.image-container[style*="background" i][style*="/api/v1/images/"]';
+    rules.push(body + ' ' + tile + outside + '{display:none!important}');
     // Also collapse the border and margin on the host's lightbox wrapper.
     rules.push(body + ' span[class*="proseImageWrap"]' + outside + ':has(> ' + local + '){display:none!important}');
   }
@@ -69,21 +74,32 @@ export function capturePosition(scroller: Element, synchronous = false): () => v
   const top = scroller.scrollTop;
   if (!scroller.clientHeight) return () => {};
   const bottom = scroller.scrollHeight - scroller.clientHeight - top <= 3 && scroller.scrollHeight > scroller.clientHeight;
+  // Lumiverse owns end-follow. Away from the end, a virtual resize can
+  // move scrollTop even if the entire insertion was below the reader.
+  const virtual = scroller.matches('[data-chat-scroll="true"]') && !!scroller.querySelector("[data-virtual-index]");
+  if (virtual && bottom) return () => {};
   const root = scroller === scroller.ownerDocument.scrollingElement;
   const rect = scroller.getBoundingClientRect();
   const scale = !root && rect.height && (scroller as HTMLElement).offsetHeight ? rect.height / (scroller as HTMLElement).offsetHeight : 1;
   const y = root ? 0 : rect.top;
-  const anchor = !bottom ? [...scroller.querySelectorAll("[data-message-id] :is(" + PROSE + "," + MEDIA + ")")].find((el) => {
-    if (!el.matches(MEDIA) && (el.closest(EXCLUDED) || el.querySelector(PROSE) || !el.textContent?.trim())) return false;
+  const visible = (el: Element) => {
     const box = el.getBoundingClientRect();
     return box.bottom > y && box.top < y + scroller.clientHeight * scale && box.bottom > box.top;
+  };
+  const anchor = !bottom ? [...scroller.querySelectorAll("[data-message-id] :is(" + PROSE + "," + MEDIA + ")")].find((el) => {
+    if (!el.matches(MEDIA) && (el.closest(EXCLUDED) || el.querySelector(PROSE) || !el.textContent?.trim())) return false;
+    return visible(el);
   }) : undefined;
+  // A viewport full of a card or widget may have no visible prose.
+  const row = virtual && !anchor ? [...scroller.querySelectorAll("[data-virtual-index]")].find(visible) : undefined;
   const message = anchor?.closest("[data-message-id]");
+  const streaming = !!message?.querySelector('[data-message-streaming="true"]');
   const id = message?.getAttribute("data-message-id");
   const media = anchor && frameId(anchor);
   const index = message && anchor && !media ? paragraphs(message).indexOf(anchor) : -1;
   const sample = index >= 0 ? clean(anchor?.textContent ?? "").slice(0, 68) : "";
-  const oldY = anchor ? anchor.getBoundingClientRect().top - y : 0;
+  const reference = anchor ?? row;
+  const oldY = reference ? reference.getBoundingClientRect().top - y : 0;
   return () => {
     if (!scroller.isConnected || (!synchronous && Math.abs(scroller.scrollTop - top) > 1)) return;
     if (bottom) {
@@ -91,9 +107,11 @@ export function capturePosition(scroller: Element, synchronous = false): () => v
       if (Math.abs(scroller.scrollTop - end) > 0.5) scroller.scrollTop = end;
       return;
     }
-    if (!anchor) return;
-    let next: Element | undefined = anchor.isConnected ? anchor : undefined;
-    if (!next) {
+    if (!reference) return;
+    let next: Element | undefined = reference.isConnected ? reference : undefined;
+    // Reconciliation can keep a paragraph node while changing its text.
+    if (sample && next && !clean(next.textContent ?? "").startsWith(sample)) next = undefined;
+    if (!next && anchor) {
       const current = message?.isConnected ? message :
         [...scroller.querySelectorAll("[data-message-id]")].reverse().find(el => el.getAttribute("data-message-id") === id);
       if (!current) return;
@@ -108,6 +126,14 @@ export function capturePosition(scroller: Element, synchronous = false): () => v
     }
     if (next) {
       const delta = (next.getBoundingClientRect().top - (root ? 0 : scroller.getBoundingClientRect().top) - oldY) / scale;
+      if (virtual && (!streaming || !next.closest('[data-message-id]')?.querySelector('[data-message-streaming="true"]'))) {
+        // Lumiverse handles actual movement of saved content. Undo only
+        // a downward scroll that left the reader's block at the same
+        // document position. A gesture cancels the entire correction.
+        const drift = scroller.scrollTop - top;
+        if (drift > 1 && Math.abs(delta + drift) <= 1) scroller.scrollTop = top;
+        return;
+      }
       if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
     }
   };
@@ -128,9 +154,14 @@ export function createPreviewLayer(
   remove: (wrapper: Element) => void,
 ) {
   const frames = new Map<string, Frame>();
+  let nextWrapper = 0;
   let scroller: Element | null = null;
   let restore: (() => void) | undefined;
-  const measure = () => { restore = scroller && frames.size ? capturePosition(scroller, true) : undefined; };
+  // A wheel event precedes the actual scroll. Do not take a new bottom
+  // lock at the old position during that gap or during inertial scrolling.
+  let quietUntil = 0;
+  const reading = () => Date.now() < quietUntil;
+  const measure = () => { restore = scroller && frames.size && !reading() ? capturePosition(scroller, true) : undefined; };
   const replacements = new Map<Element, { restore: () => void; expires: number }>();
   let pendingMeasure: number | undefined;
   let correcting: number | undefined;
@@ -139,6 +170,8 @@ export function createPreviewLayer(
   let locked: (() => void) | undefined;
   const events = (el: Element) => el === el.ownerDocument.scrollingElement ? el.ownerDocument : el;
   const onScroll = () => {
+    if (reading()) quietUntil = Date.now() + 160;
+    if (!locked) restore = undefined;
     const view = scroller?.ownerDocument.defaultView;
     if (!view || pendingMeasure !== undefined || locked) return;
     pendingMeasure = view.requestAnimationFrame(() => {
@@ -148,6 +181,7 @@ export function createPreviewLayer(
   };
   // Never pull a reader back after a wheel, touch, drag or keyboard gesture.
   const interrupt = () => {
+    quietUntil = Date.now() + 240;
     stopResize();
     if (correcting !== undefined) scroller?.ownerDocument.defaultView?.cancelAnimationFrame(correcting);
     correcting = undefined;
@@ -161,16 +195,17 @@ export function createPreviewLayer(
     stopResize();
     if (scroller) {
       events(scroller).removeEventListener("scroll", onScroll);
-      for (const type of ["wheel", "touchstart", "pointerdown"]) events(scroller).removeEventListener(type, interrupt, true);
+      for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) events(scroller).removeEventListener(type, interrupt, true);
       scroller.ownerDocument.removeEventListener("keydown", interrupt, true);
       if (pendingMeasure !== undefined) scroller.ownerDocument.defaultView?.cancelAnimationFrame(pendingMeasure);
       if (correcting !== undefined) scroller.ownerDocument.defaultView?.cancelAnimationFrame(correcting);
       pendingMeasure = correcting = undefined;
     }
     scroller = next;
+    quietUntil = 0;
     if (next) {
       events(next).addEventListener("scroll", onScroll, { passive: true });
-      for (const type of ["wheel", "touchstart", "pointerdown"]) events(next).addEventListener(type, interrupt, { capture: true, passive: true });
+      for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) events(next).addEventListener(type, interrupt, { capture: true, passive: true });
       next.ownerDocument.addEventListener("keydown", interrupt, true);
     }
     locked = restore = undefined;
@@ -202,7 +237,7 @@ export function createPreviewLayer(
         correcting = undefined;
         stopResize();
         if (!frames.size) watch(null);
-        else restore = correct;
+        else measure();
       }
     };
     tick();
@@ -217,6 +252,10 @@ export function createPreviewLayer(
   function mount(target: Element, position: InsertPosition, p: IllustrationPreview, width: number, overlay: boolean, reuse?: Frame): Frame {
     const wrapper = inject(target, position);
     const styles = illustrationBlockStyles(p.width, p.height, width);
+    // Lumiverse reconciles sibling DIVs by tag and id. An anonymous preview
+    // is otherwise recycled as the next native card tile. That removes the
+    // frame while leaving its wrapper connected, bypassing detached().
+    wrapper.id = "ii-inlay-preview-" + (++nextWrapper);
     wrapper.setAttribute("data-ii-preview", p.slotId);
     wrapper.setAttribute("style", overlay ? "position:absolute;inset:0;pointer-events:none" : styles.wrapper);
     if (reuse && reuse.overlay === overlay) {
@@ -251,8 +290,14 @@ export function createPreviewLayer(
       // A host redraw can detach the frame during decode. It will be
       // reattached with the same image, which won't fire load a second time.
       if (current.imageId !== p.imageId || image.parentElement !== current.frame) return;
+      // Decoding a large image can outlast the original resize pass. Guard
+      // the reveal independently, using where the reader is *now*.
+      const correct = scroller && !locked && !reading() && current.wrapper.isConnected &&
+        current.wrapper.getBoundingClientRect().top >= scroller.getBoundingClientRect().bottom
+        ? capturePosition(scroller, true) : undefined;
       image.style.opacity = "1";
       current.frame.replaceChildren(image);
+      if (correct) settle(correct);
     };
     image.onload = () => { if (image.decode) void image.decode().then(show, show); else show(); };
     image.onerror = () => { image.remove(); };
@@ -274,16 +319,22 @@ export function createPreviewLayer(
           replacements.delete(block);
         }
       }
-      if (!rows.length && !frames.size) return;
+      if (!rows.length && !frames.size) { watch(null); return; }
       if (rows.length) watch(scrollParent(rows[0]!.bubble));
       // Measure once per layout change. A host markdown swap needs the
       // position from before the swap, including during the final bake.
       let correct: (() => void) | undefined;
       const preserve = () => {
-        if (!correct && scroller) correct = locked ?? restore ?? capturePosition(scroller, true);
+        // Only use the earlier measurement when markdown already removed a
+        // preview. For a new arrival read the actual current viewport, even
+        // if its scroll event has not been delivered yet.
+        if (!correct && scroller && !reading()) {
+          correct = locked ?? (detached() ? restore : undefined) ?? capturePosition(scroller, true);
+        }
       };
       const live = new Set<string>();
       for (const { bubble, job, blocks } of rows) {
+        if (!job.previews?.length) continue;
         const nodes = paragraphs(bubble);
         for (const p of job.previews ?? []) {
           // The toast carries progress for automatic jobs. Adding a full
@@ -324,7 +375,7 @@ export function createPreviewLayer(
         frames.delete(key);
       }
       if (correct) settle(correct);
-      else if (!frames.size && !locked) watch(null);
+      else if (!frames.size && !locked && !rows.length) watch(null);
       else if (!locked && !restore) measure();
     },
     destroy() {

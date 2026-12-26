@@ -409,7 +409,8 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
         if (!job?.previews?.length) job = jobForMessage(settlingJobs, state) ?? job;
       }
       if (job?.suppressNativeAssets && element.getAttribute("data-part") !== "user") hiddenAssets.push(messageId);
-      if (job?.previews?.length) previewRows.push({ bubble: element, job, blocks });
+      // Listen for reading gestures before the first image can land.
+      if (job && (job.previews?.length || streaming)) previewRows.push({ bubble: element, job, blocks });
       if (state?.eligible && !streaming) {
         liveFooters.add(messageId);
         renderFooter(messageId, element, state, jobs);
