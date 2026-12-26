@@ -1,8 +1,9 @@
+import { listNovelAIArtists, resolveNovelAIArtistSelection, type InlayConfig } from "../../shared/contract/index.js";
 import type { BatchItem } from "../../engine/compose/batch.js";
 import { type ArtDirection, type Shot } from "./novelai-direction.js";
 import type { Span } from "./outfit-visibility.js";
 import { identityFor, type VerifiedIdentity } from "./novelai-identity.js";
-import { visibleFaceMarks } from "./novelai-face-marks.js";
+import { obscuredFace, visibleFaceMarks } from "./novelai-face-marks.js";
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => v && typeof v === "object" && !Array.isArray(v) ? v as Rec : {};
@@ -34,6 +35,13 @@ export function fragments(s: string): string[] {
 
 export function inkStyle(s: string): boolean {
   return fragments(s).some((t) => !/^-/u.test(t) && /(?:^|::|,)\s*(?:monochrome|greyscale|grayscale|black and white)\s*(?:$|::|,)/iu.test(t));
+}
+
+/** Use the same fallback as the painter when the card inherits a global artist. */
+export function selectedInkStyle(config: InlayConfig, artistId?: string): boolean {
+  const artists = config.characterPrompt;
+  const { id } = resolveNovelAIArtistSelection(artists, artistId);
+  return inkStyle(listNovelAIArtists(artists.artistPrompts).find((entry) => entry.id === id)?.prompt ?? "");
 }
 
 function cleanArtSegment(source: string, range: Span | undefined, remove: RegExp) {
@@ -178,7 +186,7 @@ export function project(item: BatchItem, next: Projection): BatchItem {
  * generated appearance fragments that the engine itself attributed to this
  * actor. Offer details to the group painter without changing the library. */
 export function identifyPrompt(prompt: string, range: unknown, identity: VerifiedIdentity, ledger: unknown, actorId: string,
-  framing?: { shared: string[]; negative: string }) {
+  framing?: { shared: string[]; negative: string; panel?: boolean }) {
   const head = prompt.split("\n")[0]!;
   const outfit = span(range, head);
   const at = outfit?.start ?? (rec(range).start === rec(range).end ? rec(range).start : undefined);
@@ -211,7 +219,8 @@ export function identifyPrompt(prompt: string, range: unknown, identity: Verifie
   // Keep the original signature replacement policy separate from the stricter
   // visibility test for extra marks. Otherwise a weighted rear view can undo
   // the verified hair/eye correction and restore the provisional appearance.
-  const hidden = original.slice(base.length).some((v) => /^(?:back view|from behind|faceless|head out of frame|cropped head|headless|face hidden|closed visor)$/iu.test(v))
+  const hidden = (framing?.panel && obscuredFace([...framing.shared, ...original.slice(base.length)]))
+    || original.slice(base.length).some((v) => /^(?:back view|from behind|faceless|head out of frame|cropped head|headless|face hidden|closed visor)$/iu.test(v))
     || /\b(?:back to (?:us|the camera)|face (?:fully )?hidden|head out of frame|closed visor)\b/iu.test(caption);
   const replace = new Set(rows.filter((r) => /^base\.(?:hair\.|eyes\.|head\.other|body\.(?:skin|build|proportions|breast_size))/u.test(str(r.semanticId)))
     .map((r) => str(r.value)));
@@ -238,10 +247,13 @@ export function identifyPrompt(prompt: string, range: unknown, identity: Verifie
 function composition(item: Composition, run: ArtDirection): Projection | undefined {
   if (item.providerRef.providerId !== "novelai") return;
   const slot = item.decision.slot_number;
-  const shot = typeof slot === "number" ? run.shots.get(slot) : undefined;
-  if (!shot && !run.identities?.verified.size) return;
   const history = rec(item.decision.v5_interaction_led), executed = rec(history.executedPromptPlan);
-  if (rec(history.normalizedGraph).presentationMode !== "single-frame") return;
+  const mode = rec(history.normalizedGraph).presentationMode;
+  if (mode !== "single-frame" && mode !== "multi-frame") return;
+  // Comic cameras live in AM's individual panel instructions. Never overwrite
+  // page layout, dialogue or cross-panel links with a single global shot.
+  const shot = mode === "single-frame" && typeof slot === "number" ? run.shots.get(slot) : undefined;
+  if (!shot && !run.identities?.verified.size) return;
   const plan = item.promptPlan, segments = rec(item.promptSegments);
   if (!Array.isArray(plan.characters) || !plan.globalPositive) return;
   const next = shot ? composeShot(plan.globalPositive, plan.negativePrompt, segments, executed, shot)
@@ -251,8 +263,8 @@ function composition(item: Composition, run: ArtDirection): Projection | undefin
     const key = "actor_" + (i + 1);
     const identity = identityFor(item, i, run.identities);
     if (identity && actorId) {
-      const applied = identifyPrompt(prompt, outfits[key], identity, executed.ledger, actorId, {
-        shared: [next.positive], negative: [plan.negativePrompt, uc].join(", "),
+      const applied = identifyPrompt(prompt, outfits[key], identity, identity.panel?.ledger ?? executed.ledger, actorId, {
+        shared: [identity.panel?.instruction ?? next.positive], panel: !!identity.panel, negative: [plan.negativePrompt, uc].join(", "),
       });
       if (applied) {
         prompt = applied.prompt;
@@ -266,6 +278,7 @@ function composition(item: Composition, run: ArtDirection): Projection | undefin
     else delete outfits[key];
     return corrected.prompt;
   });
+  if (mode === "multi-frame" && prompts.every((v, i) => v === plan.characters[i]?.prompt)) return;
   return { ...next, prompts, segments: { ...next.segments, outfits } };
 }
 
@@ -285,7 +298,12 @@ export function directIllustrations(run: ArtDirection, items: readonly unknown[]
   return items.map((item) => {
     try {
       const directed = directItem(item as BatchItem, run);
-      log(`Art direction · slot ${rec(rec(item).decision).slot_number} · ${directed === item ? "original composition" : "applied"}`);
+      const decision = rec(rec(item).decision);
+      const comic = rec(rec(decision.v5_interaction_led).normalizedGraph).presentationMode === "multi-frame";
+      const status = comic
+        ? (directed === item ? "comic panels" : "comic panels with verified appearances")
+        : (directed === item ? "original composition" : "applied");
+      log(`Art direction · slot ${decision.slot_number} · ${status}`);
       return directed;
     } catch {
       log("Art direction unavailable, keeping the original composition.");

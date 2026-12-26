@@ -246,7 +246,7 @@ function NovelAIBox({ form, config, model }: { form: ConfigForm; config: InlayCo
             {v5 && <div class="grid gap-1">
               <LabeledCheckbox label="Art direction" checked={nai.artDirection === true} background="promptField" className="h-9 w-full"
                 onCheckedChange={(checked) => void form.apply({ novelai: { artDirection: checked } })} />
-              <p class="text-2xs text-muted-foreground">Direct framing and lighting in standard V5 scenes. Simultaneous uses the chat model for each shot. Saved presets stay unchanged.</p>
+              <p class="text-2xs text-muted-foreground">Direct framing and lighting for V5 illustrations and individual comic panels. Simultaneous uses the chat model. Saved presets stay unchanged.</p>
               {nai.artDirection && <>
                 <LabeledCheckbox label="Verify character tags" checked={nai.artDirectionIdentity === true}
                   onCheckedChange={(checked) => void form.apply({ novelai: { artDirectionIdentity: checked } })} />
@@ -258,7 +258,7 @@ function NovelAIBox({ form, config, model }: { form: ConfigForm; config: InlayCo
                 </>}
                 <LabeledCheckbox label="Refine group scenes" checked={nai.artDirectionRefine === true}
                   onCheckedChange={(checked) => void form.apply({ novelai: { artDirectionRefine: checked } })} />
-                <p class="text-2xs text-muted-foreground">Let the planner refine poses and framing for 2–6 characters. Adds one call for up to four eligible images ready together. Streaming can use one call per image. Respects your coordinate setting.</p>
+                <p class="text-2xs text-muted-foreground">Let the planner refine poses and framing for 2–6 characters in a single illustration. Comic pages keep their panel layout. Adds one call for up to four eligible images ready together. Streaming can use one call per image. Respects your coordinate setting.</p>
                 <LabeledCheckbox label="Include nearby chat context" checked={nai.artDirectionContext === true}
                   onCheckedChange={(checked) => void form.apply({ novelai: { artDirectionContext: checked } })} />
                 <p class="text-2xs text-muted-foreground">Share up to 8,000 characters from the preceding user message and previous reply with the image planner. Simultaneous uses the history already in chat.</p>

@@ -168,25 +168,48 @@ export interface IdentityDirector {
   prepared?(actors: readonly { candidateKey: string; identityKey: string; forms?: unknown }[]): void;
 }
 
+type PanelBinding = { instruction: string; ledger: Rec[] };
+
+/** One roster entry can own several captions. Bind each to its recovered
+ * placement and actual panel before reading that occurrence's appearance.
+ * A duplicate, missing or conflicting binding leaves the original caption. */
+function panelBinding(graph: Rec, executed: Rec, id: string, candidate: string, index?: number): PanelBinding | undefined {
+  if (index === undefined || !Number.isSafeInteger(index) || index < 0) return;
+  const placements = list(graph.framePlacement).map(rec).filter((p) => p.placementIndex === index);
+  const placement = placements[0];
+  if (placements.length !== 1 || placement?.actorId !== id || !str(placement.panelId)) return;
+  const panels = list(rec(graph.location).comicPanels).map(rec).filter((p) => p.panelId === placement.panelId);
+  const panel = panels[0];
+  if (panels.length !== 1 || !panel || !list(panel.visibleActorIds).includes(id)) return;
+  const captions = list(executed.characters).map(rec).filter((c) => c.placementIndex === index);
+  if (captions.length !== 1 || captions[0]?.actorId !== id || captions[0]?.candidateKey !== candidate) return;
+  const ledger = list(executed.ledger).map(rec).filter((r) => r.placementIndex === index && rec(r.destination).actorId === id);
+  return { instruction: str(panel.instruction), ledger };
+}
+
 /** Resolve by AM's immutable candidate, source and selected form, never by a
  * display name, array position across frames or the nearest matching tag. */
-export function identityFor(item: Composition, index: number, director?: IdentityDirector): VerifiedIdentity | undefined {
+export function identityFor(item: Composition, index: number, director?: IdentityDirector): (VerifiedIdentity & { panel?: PanelBinding }) | undefined {
   if (!director?.verified.size || item.promptPlan.removeTags?.length || item.promptPlan.identitySuppressedActorSlots?.length) return;
   const prompt = item.promptPlan.characters[index], actor = item.actors[index];
   if (!prompt?.actorId || !actor || actor.identitySuppressed || actor.actorId !== prompt.actorId) return;
-  const graph = rec(rec(item.decision.v5_interaction_led).normalizedGraph);
+  const history = rec(item.decision.v5_interaction_led);
+  const graph = rec(history.normalizedGraph), executed = rec(history.executedPromptPlan);
   const rows = list(graph.actors).map(rec).filter((v) => v.actorId === actor.actorId);
-  if (rows.length !== 1 || graph.presentationMode !== "single-frame") return;
+  const comic = graph.presentationMode === "multi-frame";
+  if (rows.length !== 1 || (!comic && graph.presentationMode !== "single-frame")) return;
   const binding = rows[0]!;
   const match = director.verified.get(str(binding.candidateKey));
   const source = rec(prompt).identityKey;
   if (!match || actor.kind !== "character" || (source && source !== actor.identityKey)) return;
+  const panel = comic ? panelBinding(graph, executed, prompt.actorId, match.key, prompt.placementIndex) : undefined;
+  if (comic && !panel) return;
   if (!actor.identityKey) {
     // AM has no persistent identity key until it allocates a new automatic
     // profile. Require both the free candidate and that actor's exact emitted
     // tag. A name match alone must never attach another person's signature.
     if (match.identityKey || !/^free_[1-9]\d*$/u.test(match.key)) return;
-    const ledger = rec(rec(item.decision.v5_interaction_led).executedPromptPlan).ledger;
+    const ledger = panel?.ledger ?? executed.ledger;
     const applied = list(ledger).map(rec).filter((r) => r.status === "applied" &&
       rec(r.destination).actorId === actor.actorId && r.semanticId === "base.identity.character_tag");
     if (applied.length !== 1 || applied[0]?.value !== match.tag) return;
@@ -194,7 +217,7 @@ export function identityFor(item: Composition, index: number, director?: Identit
   if (match.identityKey) {
     if (match.identityKey !== actor.identityKey || match.formId !== actor.selectedFormId || match.formId !== binding.formId) return;
   } else if (actor.selectedFormId !== "form_default" || binding.formId !== "form_default") return;
-  return match;
+  return panel ? { ...match, panel } : match;
 }
 
 type Config = GenerateMessageRequest["config"];

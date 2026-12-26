@@ -208,6 +208,33 @@ describe("projection", () => {
       { identitySuppressed: true }, { kind: "persona" }]) expect(identityFor(item(diff), 0, director)).toBeUndefined();
     expect(identityFor(item({}, { removeTags: [tag] }), 0, director)).toBeUndefined();
   });
+  test("only an unambiguous placement can inherit a panel's verified appearance", () => {
+    const actorId = actor.actorId, candidateKey = identity.key;
+    const bind = () => {
+      const placed = { actorId, placementIndex: 1, panelId: "near" };
+      const panel = { panelId: "near", visibleActorIds: [actorId], instruction: "A close portrait." };
+      const normalizedGraph = { ...graph, presentationMode: "multi-frame", framePlacement: [placed], location: { comicPanels: [panel] } };
+      const character = { ...actor, candidateKey, placementIndex: 1 };
+      const ledger = [0, 1].map((placementIndex) => ({ placementIndex, destination: { actorId } }));
+      const executedPromptPlan = { characters: [{ ...character }], ledger };
+      const page = { ...item(), promptPlan: { characters: [character] }, decision: { v5_interaction_led: { normalizedGraph, executedPromptPlan } } };
+      return { placed, panel, normalizedGraph, executedPromptPlan, get: () => identityFor(page as unknown as Composition, 0, director) };
+    };
+    const good = bind();
+    expect(good.get()?.panel).toEqual({ instruction: good.panel.instruction, ledger: [good.executedPromptPlan.ledger[1]] });
+    const duplicate = bind();
+    duplicate.normalizedGraph.framePlacement.push(duplicate.placed);
+    expect(duplicate.get()).toBeUndefined();
+    const absent = bind();
+    absent.panel.visibleActorIds = [];
+    expect(absent.get()).toBeUndefined();
+    const conflicting = bind();
+    conflicting.executedPromptPlan.characters[0]!.candidateKey = "free_2";
+    expect(conflicting.get()).toBeUndefined();
+    const insert = bind();
+    insert.placed.panelId = "bell";
+    expect(insert.get()).toBeUndefined();
+  });
   test("retains outfit offsets, sex, manual weights, links and prose during a hug from behind", () => {
     const start = "female, silver hair, 1.2::scar::, ", outfit = "white mantle, round glasses";
     const rest = ", source#hug from behind, looking left\nHands clasped around the chair.";

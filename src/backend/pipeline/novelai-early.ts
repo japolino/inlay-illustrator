@@ -118,7 +118,7 @@ export class EarlyIdentity {
   consider(services: BackendServices, turn: Turn, tail: string, active: () => boolean) {
     const art = turn.chatArt;
     if (this.started || this.claimed || this.controller.signal.aborted || turn.controller.signal.aborted ||
-      turn.generationType !== "normal" || turn.streamGap || turn.previous || turn.projection || turn.contract.comic ||
+      turn.generationType !== "normal" || turn.streamGap || turn.previous || turn.projection ||
       !turn.messageId || !art?.checks || !enabled(turn.config) || !tail.includes('"interaction":')) return;
     const partial = firstRoster(turn.streamText);
     if (!partial) return;

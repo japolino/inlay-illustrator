@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import inputs from "../../engine/__fixtures__/v5/inputs.json";
+import { atelierServiceOf } from "../services/atelier.js";
 import { setEngineEnv } from "../../engine/index.js";
 import { seededEnv } from "../../engine/testing/env.js";
 import { fixedCountPolicy, normalizeFormCollection, type GenerationJobSnapshot } from "../../shared/contract/index.js";
@@ -57,7 +59,7 @@ const refine = (request: LlmCompleteRequest) => {
   })) };
 };
 
-async function setup(count: number, options: Record<string, boolean> = enabled, coords = true, saved?: "manual" | "auto") {
+async function setup(count: number, options: Record<string, boolean> = enabled, coords = true, saved?: "manual" | "auto", comic = false) {
   setEngineEnv(seededEnv(840));
   const fx = createPipelineFixture({
     config: {
@@ -81,6 +83,7 @@ async function setup(count: number, options: Record<string, boolean> = enabled, 
       } },
     }));
   }
+  if (comic) await atelierServiceOf(fx.services).selectGuideline({ kind: "scene", id: "default-comic" });
   const { pipeline } = createPipelineModule(fx.services);
   const queries: string[] = [];
   fx.services.imageBytes.suggestNovelAITags = async (_, term) => { queries.push(term); return ["sirius (other)", tag]; };
@@ -116,6 +119,125 @@ async function setup(count: number, options: Record<string, boolean> = enabled, 
   };
   return { fx, pipeline, queries, spec, payload, key, data, ready, stream, settle, dispose() { pipeline.dispose(); setEngineEnv(null); } };
 }
+
+function comicPage(keys: [string, string], actors: ReturnType<typeof actor>[] = []) {
+  const { slot_number: _slot, ...page } = structuredClone(inputs.responses.comic.illustrations[0]!);
+  page.actor_roster.forEach((entry, i) => entry.candidateKey = keys[i]!);
+  return "[[AM-SLOT]]\n" + JSON.stringify({
+    ...(actors.length && { generated_actor_proposals: actors }), illustrations: [page],
+  }) + "\n[[/AM-SLOT]]";
+}
+
+describe("NovelAI V5 comic pages in Simultaneous", () => {
+  test("one verification follows a recurring character through both panels, the insert and settlement", async () => {
+    const h = await setup(1, { ...enabled, artDirectionEarly: true }, true, undefined, true);
+    try {
+      expect(h.spec).toContain("Comic page direction");
+      expect(h.spec).toContain("Before proposing each new identity");
+      expect(h.spec).not.toContain("art_direction");
+      h.fx.llmReplies.push({ cast: [{ ...verify.cast[0], signature: ["bandaged face", "chains", "one eye visible"] }] });
+      const page = comicPage(["free_1", h.key], [actor(1, "Sirius", "unconfirmed spelling")]);
+      await h.stream(first + "\n\n" + page);
+      await h.ready(1);
+      const request = h.fx.imageRequests[0]!;
+      expect(request.prompt).toContain("A dominant top panel");
+      expect(request.prompt).toContain("Close view of the ringing school bell.");
+      expect(request.prompt).toContain("Alice's raised hand breaks the border");
+      const cast = request.novelai!.characters!;
+      expect(cast.map((c) => c.center)).toEqual([{ x: 0.5, y: 0.25 }, { x: 0.35, y: 0.62 }, { x: 0.65, y: 0.62 }]);
+      for (const c of cast.slice(0, 2)) {
+        expect(c.prompt).toContain(tag);
+        expect(c.prompt).toContain("bandaged face");
+      }
+      expect(cast[0]!.prompt).toContain("speech bubble, text:You're late again!");
+      expect(cast[0]!.prompt).toContain("upper body");
+      expect(cast[1]!.prompt).not.toContain("speech bubble");
+      expect(cast[1]!.prompt).toContain("source#arm hug");
+      expect(cast[2]!.prompt).toContain("target#arm hug");
+      expect(cast[2]!.prompt).not.toContain(tag);
+      expect(await h.settle()).toContain("fake-image-1");
+      expect(h.fx.imageRequests).toHaveLength(1);
+      expect(h.fx.deletedImageIds).toEqual([]);
+      expect(h.fx.llmRequests.map((r) => r.purpose)).toEqual(["character-identification"]);
+      expect(h.queries).toHaveLength(1);
+      const doc = h.fx.documents.get(CHARACTER_ID)!;
+      expect(doc.customCharacters).toHaveLength(1);
+      expect(doc.characterPrompt.characterForms[doc.customCharacters[0]!.id]!.forms[0]!.basePromptGroups["identity.character_tag"]).toEqual([tag]);
+    } finally { h.dispose(); }
+  }, 15000);
+
+  test("a rear view affects only that panel, and a stray illustration caption cannot replace the page", async () => {
+    const h = await setup(1, enabled, true, undefined, true);
+    try {
+      h.fx.llmReplies.push({ cast: [{ ...verify.cast[0], signature: ["bandaged face", "chains", "one eye visible"] }] });
+      const page = comicPage(["free_1", h.key], [actor(1, "Sirius", "unconfirmed spelling")])
+        .replace("Alice waving high from the gate.", "Rear view of her waving hand.")
+        .replace('"actor_roster":', '"art_direction":' + JSON.stringify(shot) + ',"actor_roster":');
+      await h.stream(first + "\n\n" + page);
+      await h.ready(1);
+      const request = h.fx.imageRequests[0]!;
+      expect(request.prompt).toContain("Rear view of her waving hand.");
+      expect(request.prompt).not.toContain(caption);
+      const cast = request.novelai!.characters!;
+      expect(cast[0]!.prompt).toContain(tag);
+      expect(cast[0]!.prompt).not.toContain("bandaged face");
+      expect(cast[1]!.prompt).toContain("bandaged face");
+      expect(await h.settle()).toContain("fake-image-1");
+    } finally { h.dispose(); }
+  }, 15000);
+
+  test("a canonical new roster can start early, with no public lookup before the page closes", async () => {
+    const h = await setup(1, { ...enabled, artDirectionEarly: true }, true, undefined, true);
+    try {
+      h.fx.llmReplies.push(verify);
+      const page = comicPage(["free_1", "free_2"], [actor(1, "Sirius", "unconfirmed spelling"), actor(2, "Mira")]);
+      const split = page.indexOf('"frame_placement"');
+      await h.stream(first + "\n\n" + page.slice(0, split));
+      await waitFor(() => h.fx.llmRequests.length === 1, 4000);
+      expect(h.queries).toEqual([]);
+      expect(h.fx.imageRequests).toHaveLength(0);
+      await h.stream(page.slice(split));
+      await h.ready(1);
+      expect(await h.settle()).toContain("fake-image-1");
+      expect(h.fx.llmRequests.map((r) => r.purpose)).toEqual(["character-identification"]);
+      expect(h.queries).toHaveLength(1);
+      const cast = h.fx.imageRequests[0]!.novelai!.characters!;
+      expect(cast.map((c) => c.prompt.includes(tag))).toEqual([true, true, false]);
+    } finally { h.dispose(); }
+  }, 15000);
+
+  test.each(["auto", "manual"] as const)("a recurring %s form keeps its saved appearance", async (saved) => {
+    const h = await setup(1, enabled, true, saved, true);
+    try {
+      const forms = () => h.fx.documents.get(CHARACTER_ID)!.characterPrompt.characterForms;
+      const before = structuredClone(forms());
+      const other = [...h.payload.actor_candidates, ...(h.data.actor_candidate_overlay ?? [])]
+        .find((c) => c.candidateKey !== h.key).candidateKey;
+      h.fx.llmReplies.push(verify);
+      await h.stream(first + "\n\n" + comicPage([h.key, other]));
+      await h.ready(1);
+      expect(await h.settle()).toContain("fake-image-1");
+      const auto = saved === "auto";
+      expect(h.fx.llmRequests.map((r) => r.purpose)).toEqual(auto ? ["character-identification"] : []);
+      expect(h.fx.imageRequests[0]!.novelai!.characters!.map((c) => c.prompt.includes(tag))).toEqual([auto, auto, false]);
+      expect(forms()).toEqual(before);
+    } finally { h.dispose(); }
+  }, 15000);
+
+  test.each([true, false])("direction %p with verification off never sends a character check", async (artDirection) => {
+    const h = await setup(1, { artDirection, artDirectionIdentity: false, artDirectionRefine: true }, true, undefined, true);
+    try {
+      expect(h.spec.includes("Comic page direction")).toBe(artDirection);
+      expect(h.spec).not.toContain("Before proposing each new identity");
+      await h.stream(first + "\n\n" + comicPage(["free_1", h.key], [actor(1, "Sirius", tag)]));
+      await h.ready(1);
+      expect(await h.settle()).toContain("fake-image-1");
+      expect(h.fx.llmRequests).toEqual([]);
+      expect(h.queries).toEqual([]);
+      expect(h.fx.imageRequests[0]!.novelai?.characters?.[1]?.prompt).toContain(tag);
+    } finally { h.dispose(); }
+  }, 15000);
+});
 
 describe("NovelAI V5 direction in Simultaneous", () => {
   test("the stock path preserves a colon in character tags with every optional pass disabled", async () => {

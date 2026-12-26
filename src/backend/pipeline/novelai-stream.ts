@@ -9,7 +9,7 @@ import { supportsTagLookup } from "../../shared/contract/bridge.js";
 import type { BackendServices, ResolvedImageTarget } from "../services/types.js";
 import type { GenerateMessageRequest } from "./generate.js";
 import { sceneMatches } from "./novelai-cast.js";
-import { inkStyle } from "./novelai-composition.js";
+import { selectedInkStyle } from "./novelai-composition.js";
 import { ArtDirection, directChatContract } from "./novelai-direction.js";
 import { EarlyIdentity, verificationMode } from "./novelai-early.js";
 import type { IdentityResult } from "./novelai-identification.js";
@@ -35,12 +35,11 @@ export interface ChatArt {
 export function startChatArt(config: InlayConfig, target: ResolvedImageTarget, scene: unknown, artistId?: string): ChatArt | undefined {
   const options = config.novelai;
   if (!target.isNovelAIV5 || target.lumiverseProvider !== "novelai" || options.artDirection !== true
-    || [scene, options.v5UserDirections.scene.presetId].some((id) => id === "comic" || id === "pov")) return;
-  const medium = config.characterPrompt.artistPrompts.find((entry) => entry.id === artistId)?.prompt ?? "";
+    || [scene, options.v5UserDirections.scene.presetId].includes("pov")) return;
   return {
     model: target.model,
     connection: target.connectionId,
-    monochrome: inkStyle(medium),
+    monochrome: selectedInkStyle(config, artistId),
     nearby: options.artDirectionContext === true,
     ...(options.artDirectionIdentity === true && supportsTagLookup(target.model) ? {
       checks: new Map(), ...(options.artDirectionEarly === true && { early: new EarlyIdentity() }),

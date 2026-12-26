@@ -963,7 +963,7 @@ export function createChatAnalysisManager(deps: {
         };
 
         const contract = buildV5ChatAnalysisContract(v5Runtime, contractInput);
-        const chatArt = engineProvider === "novelai" && !contract.comic
+        const chatArt = engineProvider === "novelai"
           ? startChatArt(config, imageTarget, rec(userDirections).scenePresetId, primaryDoc?.characterPrompt.selectedArtistId)
           : undefined;
         const { specification, turn: turnPrompt } = renderV5ChatAnalysisPrompt(

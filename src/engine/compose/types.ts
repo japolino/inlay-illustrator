@@ -32,6 +32,8 @@ export interface PromptPlanCharacter {
   uc: string;
   actorId?: string;
   actorIndex?: number;
+  /** Occurrence in a V5 frame, including repeated actors on a comic page. */
+  placementIndex?: number;
 }
 
 /** Output of the prompt compiler (`kmt` @111219 + `myt` @119667). */

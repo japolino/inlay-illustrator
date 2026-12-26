@@ -63,7 +63,8 @@ temporary images.
 
 Inlay keeps character tags with a series qualifier such as `(re:zero)` by default. No lookup is required.
 For optional shot composition, open **Settings → Image model → Art direction**. It works with Simultaneous,
-Auto and Manual. Character verification, group framing and nearby chat context each have their own switch.
+Auto and Manual. Illustration and Comic both support character verification and nearby chat context.
+Comic uses each panel’s own camera and keeps the page layout. Group refinement applies to single illustrations.
 Verification also offers a separate switch to start the first identity check while a reply streams.
 All switches start off. See [NovelAI V5 art direction](docs/novelai-art-direction.md) for examples,
 extra planner calls and the information sent to NovelAI autocomplete.

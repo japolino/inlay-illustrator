@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import comic from "../../engine/__fixtures__/v5/analyzer.request.comic.json";
+import { createDefaultConfig } from "../../shared/contract/index.js";
 import { ArtDirection, readShot, withArtDirection } from "./novelai-direction.js";
 import { restoreNames, sceneMatches, type NamedRoster } from "./novelai-cast.js";
-import { composeShot, fragments, inkStyle, reconcileAccessory } from "./novelai-composition.js";
+import { composeShot, fragments, inkStyle, reconcileAccessory, selectedInkStyle } from "./novelai-composition.js";
 import type { AnalyzerClientLike } from "../services/types.js";
 
 const shot = { focus: ["single flower"], tags: ["from above", "reflection"], caption: "A flower turns in the light between two boots." };
@@ -78,6 +80,50 @@ describe("NovelAI planner envelope", () => {
     expect(run.beats.size).toBe(0);
   });
 
+  test.each(["v5-interaction-led", "v5-split-detail"])("directs native comic fields in %s without changing AM's schema", async (phase) => {
+    let reviews = 0;
+    const run = new ArtDirection(true, undefined, undefined, {
+      verified: new Map(), async review(reply) { reviews++; return reply; },
+    });
+    const client = withArtDirection({ async complete(_c, m, opts) {
+      const cached = opts!.cachePartition as typeof comic.cachePartition;
+      for (const system of [m[0]!.content, cached.cacheSegments[0]!.messages[0]!.content]) {
+        expect(system).toContain("Comic page direction");
+        expect(system).toContain("comicPageInstruction");
+        expect(system).toContain("monochrome");
+        expect(String(system).includes("Before proposing each new identity")).toBe(phase === "v5-interaction-led");
+      }
+      expect(m[1]!.content).toBe(comic.messages[1]!.content);
+      expect(opts!.structuredOutputSchema).toBe(comic.schema);
+      expect(JSON.stringify(cached)).not.toContain("art_direction");
+      return result({ illustrations: [] });
+    } }, new Map([["s", run]]));
+    await client.complete({}, [header, { role: "user", content: comic.messages[1]!.content }], {
+      diagnostic: { sessionId: "s", phase }, structuredOutputSchema: comic.schema, cachePartition: comic.cachePartition,
+    });
+    expect(reviews).toBe(phase === "v5-interaction-led" ? 1 : 0);
+    expect(comic.cachePartition.cacheSegments[0]!.messages[0]!.content).not.toContain("Comic page direction");
+    expect(run.shots.size).toBe(0);
+  });
+
+  test("comic discovery keeps the slot markers and verifies before detail", async () => {
+    let reviews = 0;
+    const run = new ArtDirection(false, undefined, undefined, {
+      verified: new Map(), async review(reply) { reviews++; return reply; },
+    });
+    const body = { analyzer_catalog: { presentation: "comic" }, response_contract: {}, scene: ["wave", "hug"],
+      slot_context: [{ before: 1, slot_number: 8 }] };
+    const client = withArtDirection({ async complete(_c, m) {
+      expect(m[0]!.content).toContain("Plan each comic page");
+      expect(m[0]!.content).toContain("Before proposing each new identity");
+      expect(m[0]!.content).not.toContain("art_direction");
+      expect(JSON.parse(String(m[1]!.content)).scene).toEqual(["wave", "⟦8⟧ hug"]);
+      return result({ illustrations: [] });
+    } }, new Map([["s", run]]));
+    await client.complete({}, [header, user(body)], { diagnostic: { sessionId: "s", phase: "v5-split-initial" } });
+    expect(reviews).toBe(1);
+  });
+
   test("does not duplicate an existing library name or make unavailable profiles into candidates", () => {
     const body = { actor_candidates: [{ name: "NORA", candidateKey: "different" }] };
     expect(restoreNames(body, roster)).toBe(0);
@@ -100,6 +146,19 @@ describe("composition without rewriting saved artist presets", () => {
     expect(fragments("one, 1.4::black, white::, name (book, part 1), a\\,b")).toEqual(["one", "1.4::black, white::", "name (book, part 1)", "a\\,b"]);
     expect(inkStyle("colour, -2::grayscale, monochrome::")).toBe(false);
     expect(inkStyle("3::traditional media, monochrome, screentones::")).toBe(true);
+  });
+
+  test("new cards inherit the selected medium and saved overrides still win", () => {
+    const config = createDefaultConfig();
+    config.characterPrompt.defaultArtistId = "global_ink";
+    config.characterPrompt.artistPrompts = [
+      { id: "global_ink", title: "Ink", prompt: "monochrome, screentones" },
+      { id: "color", title: "Color", prompt: "watercolor, -2::monochrome::" },
+    ];
+    expect(selectedInkStyle(config)).toBe(true);
+    expect(selectedInkStyle(config, "removed")).toBe(true);
+    expect(selectedInkStyle(config, "color")).toBe(false);
+    expect(selectedInkStyle(config, "none")).toBe(false);
   });
 
   test("keeps count, protected weights and custom directions and moves artist spans with the prompt", () => {

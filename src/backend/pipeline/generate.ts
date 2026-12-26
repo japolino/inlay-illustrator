@@ -59,7 +59,7 @@ import {
 import { atelierServiceOf } from "../services/atelier.js";
 import { createRefiner } from "./novelai-refine.js";
 import { namedRoster } from "./novelai-cast.js";
-import { inkStyle } from "./novelai-composition.js";
+import { selectedInkStyle } from "./novelai-composition.js";
 import { ArtDirection } from "./novelai-direction.js";
 import { createIdentityDirector } from "./novelai-identity.js";
 import { prepareChatArt, startChatArt, type ChatArt } from "./novelai-stream.js";
@@ -724,7 +724,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     let refine: ReturnType<typeof createRefiner>;
     if (engineProvider === "novelai" && imageTarget.isNovelAIV5 && config.novelai.artDirection === true
       && !req.revision && !req.directing && !req.ground && !req.infill
-      && !["comic", "pov"].includes(config.novelai.v5UserDirections.scene.presetId ?? "")) {
+      && config.novelai.v5UserDirections.scene.presetId !== "pov") {
       const artistId = primaryDoc?.characterPrompt.selectedArtistId;
       if (chatAnalysis) {
         // A retry has a saved plan but no live turn. Give it its own bounded
@@ -737,7 +737,6 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
           chatAnalysis = { ...chatAnalysis, raw: prepared.raw };
         }
       } else {
-        const medium = config.characterPrompt.artistPrompts.find((entry) => entry.id === artistId)?.prompt ?? "";
         let names;
         try {
           names = namedRoster(assembled.context);
@@ -746,7 +745,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
         }
         const identities = imageTarget.lumiverseProvider === "novelai"
           ? createIdentityDirector(services, req, assembled.context, imageTarget.model, runAbort.signal) : undefined;
-        direction = new ArtDirection(inkStyle(medium), config.novelai.artDirectionContext ? assembled.context.chatContext : undefined, names, identities);
+        direction = new ArtDirection(selectedInkStyle(config, artistId), config.novelai.artDirectionContext ? assembled.context.chatContext : undefined, names, identities);
         refine = createRefiner(services, req, direction, runAbort.signal, outfitIndex);
       }
     }

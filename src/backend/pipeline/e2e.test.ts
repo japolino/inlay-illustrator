@@ -4,6 +4,7 @@
  * + deferred continuity commit.
  */
 import { describe, expect, test } from "bun:test";
+import inputs from "../../engine/__fixtures__/v5/inputs.json";
 import { setEngineEnv } from "../../engine/index.js";
 import { seededEnv } from "../../engine/testing/env.js";
 import type { LlmCompleteRequest } from "../services/types.js";
@@ -42,6 +43,23 @@ function scriptedV5Analyzer(request: LlmCompleteRequest): string {
   });
 }
 
+function hanaProposal() {
+  return {
+    candidateKey: "free_1",
+    label: "Hana",
+    tags: "1girl, red hair",
+    instruction: "",
+    sex: "female",
+    profile: {
+      recognitionKeys: ["Hana"],
+      formLabel: "red-haired young teacher",
+      humanlike: true,
+      basePromptGroups: { "hair.color": ["red hair"], "eyes.color": ["green eyes"] },
+      defaultOutfit: { name: "Grey Blazer and Pencil Skirt", head: "", top: "grey blazer, white blouse", bottom: "grey pencil skirt", legs: "", feet: "black heels" },
+    },
+  };
+}
+
 /** V5 analyzer that introduces an unregistered character (free character generation, AM generated_actor_proposals). */
 function scriptedFreeCharacterAnalyzer(request: LlmCompleteRequest): string {
   const last = request.messages[request.messages.length - 1]!;
@@ -49,22 +67,7 @@ function scriptedFreeCharacterAnalyzer(request: LlmCompleteRequest): string {
   const json = JSON.parse(text.slice(text.indexOf("{")));
   const slot = Number(/<slot_number: (\d+)>/u.exec(json.scene)![1]);
   return JSON.stringify({
-    generated_actor_proposals: [
-      {
-        candidateKey: "free_1",
-        label: "Hana",
-        tags: "1girl, red hair",
-        instruction: "",
-        sex: "female",
-        profile: {
-          recognitionKeys: ["Hana"],
-          formLabel: "red-haired young teacher",
-          humanlike: true,
-          basePromptGroups: { "hair.color": ["red hair"], "eyes.color": ["green eyes"] },
-          defaultOutfit: { name: "Grey Blazer and Pencil Skirt", head: "", top: "grey blazer, white blouse", bottom: "grey pencil skirt", legs: "", feet: "black heels" },
-        },
-      },
-    ],
+    generated_actor_proposals: [hanaProposal()],
     illustrations: [
       {
         slot_number: slot,
@@ -282,6 +285,79 @@ describe("pipeline end to end over the real engine", () => {
       setEngineEnv(null);
     }
   }, 30000);
+
+  test.each(["single", "split"])("separate Comic analysis directs panels and verifies once before saving to History (%s)", async (mode) => {
+    const split = mode === "split";
+    const count = split ? 2 : 1;
+    setEngineEnv(seededEnv(51));
+    const fx = createPipelineFixture({
+      config: {
+        image: { provider: "novelai", model: "nai-diffusion-5-full", connectionId: "img-1" },
+        novelai: { analysisProfile: "v5-hybrid", artDirection: true, artDirectionIdentity: true, artDirectionRefine: true },
+        runtime: { generationAutoRetryCount: 0 },
+      },
+      chatImageGeneration: {
+        countPolicy: fixedCountPolicy(count),
+        ...(split && { analysisMode: "split" as const, splitAnalysis: { totalCount: count, batchSize: 1 } }),
+      },
+    });
+    await atelierServiceOf(fx.services).selectGuideline({ kind: "scene", id: "default-comic" });
+    const tag = "hana (re:zero)";
+    const light = "A low angle catches the glint of sunlight on her fingers.";
+    fx.services.imageBytes.suggestNovelAITags = async () => [tag];
+    const reply = (request: LlmCompleteRequest) => {
+      const data = JSON.parse(String(request.messages.at(-1)!.content));
+      const page = structuredClone(inputs.responses.comic.illustrations[0]!);
+      page.actor_roster[0]!.candidateKey = "free_1";
+      page.actor_roster[1]!.candidateKey = data.active_persona_candidate_key;
+      page.frame_placement.comicPanels[0]!.instruction = light;
+      if (data.analysis_stage === "detail") {
+        delete page.actor_detail[1]!.outfit; // The initial plan inherits one outfit across both appearances.
+        page.slot_number = data.assigned_slots[0];
+        page.actor_roster = data.locked_plan.illustrations[0].actor_roster;
+        return { illustrations: [page] };
+      }
+      const hana = hanaProposal();
+      Object.assign(hana.profile.basePromptGroups, { "identity.character_tag": ["unverified spelling"] });
+      const generated_actor_proposals = [hana];
+      if (!split) return { generated_actor_proposals, illustrations: [page] };
+      const occurrences = page.actor_detail.map(({ actorId, placementIndex }) => ({ actorId, placementIndex }));
+      return { generated_actor_proposals, illustrations: [0, 1].map((slot_number) => ({
+        slot_number, actor_roster: page.actor_roster, occurrences, scene_intent: light, temporal_state: "", state_constraints: [],
+      })) };
+    };
+    fx.llmReplies.push(reply, { cast: [{ id: 1, name: "Hana", tag, series: "re:zero" }] });
+    if (split) fx.llmReplies.push(reply, reply);
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      await pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal" });
+      await waitFor(() => finished(fx).length > 0, 10000);
+      expect(finished(fx)[0]!.error).toBeUndefined();
+      expect(finished(fx)[0]!.result).toBe("completed");
+      const specification = JSON.stringify(fx.llmRequests[0]!.messages);
+      expect(specification).toContain(split ? "Plan each comic page" : "Comic page direction");
+      if (split) for (const request of fx.llmRequests.slice(2)) expect(JSON.stringify(request.messages)).toContain("Comic page direction");
+      expect(specification).not.toContain("art_direction");
+      expect(fx.llmRequests).toHaveLength(split ? 4 : 2);
+      expect(fx.llmRequests[1]!.purpose).toBe("character-identification");
+      expect(fx.imageRequests).toHaveLength(count);
+      const history = fx.json.get("chats/chat-1/pipeline.json") as {
+        records: Record<string, { positivePrompt: string; characters: { prompt: string }[] }>;
+      };
+      const records = Object.values(history.records);
+      expect(records).toHaveLength(count);
+      for (const [i, request] of fx.imageRequests.entries()) {
+        expect(request.prompt).toContain(light);
+        const cast = request.novelai!.characters!;
+        expect(cast.map((c) => c.prompt.includes(tag))).toEqual([true, true, false]);
+        expect(records[i]!.positivePrompt).toBe(request.prompt);
+        expect(records[i]!.characters.map((c) => c.prompt)).toEqual(cast.map((c) => c.prompt));
+      }
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 15000);
 
   test("V5 free character generation persists the generated character into the character document", async () => {
     setEngineEnv(seededEnv(5));

@@ -18,6 +18,12 @@ The planner chooses the visual turning point, camera, lighting, and an English c
 
 The same call supplies the ordinary Asset Maid plan. The extra composition is attached to that slot after normal character, form, and costume selection. Weighted artist groups remain intact. For this request only, conflicting plain backdrop tags can be removed. Ink presets can also drop conflicting unweighted blur and screentone exclusions. The saved artist presets remain unchanged.
 
+### Comic pages
+
+Art direction works in **Illustration** and **Comic**. For a comic page, the model plans how the eye moves through the panels, then describes the angle, distance, focal action and light in each panel’s own instruction. Comic keeps its frame, panel limits, reading order, dialogue settings and cross-panel effects. The normal planning request carries these directions.
+
+**Verify character tags** checks a recurring character with the cast. Inlay matches the result to each appearance using its actor, form, panel and placement. A person can speak in one panel and be seen from behind in another. Each appearance keeps its own pose, crop, center and speech bubble. If a placement is ambiguous, Inlay leaves that caption as composed. **Start verification early** uses the same safeguards in both modes.
+
 ## Verify character tags
 
 Use this when the cast includes published characters. After a plan selects a cast, the configured planner identifies the series and depicted form for up to 12 eligible subjects. It sees their short names and aliases, any proposed character tag, and up to 24,000 characters from the current scene. This costs one extra planner call per new batch of eligible subjects and sometimes a second call to distinguish similar spellings. A planning retry can repeat the check.
@@ -44,7 +50,7 @@ Inlay discards a mismatched answer and cancels pending work on interruption, a g
 
 ## Refine group scenes
 
-The planner sees a short description of the moment and the assembled appearance, wardrobe, and gesture tags for the chosen cast. It can select visible details, change the framing and place subjects in the image. Character tags, artist weights, negative prompts, chosen references and the sampling settings stay under Inlay's control. The chosen coordinate mode still applies.
+Group refinement applies only to single illustrations. Comic keeps the positions chosen for each panel. The planner sees a short description of the moment and the assembled appearance, wardrobe, and gesture tags for the chosen cast. It can select visible details, change the framing and place subjects in the image. Character tags, artist weights, negative prompts, chosen references and the sampling settings stay under Inlay's control. The chosen coordinate mode still applies.
 
 This costs one extra planner request per group of up to four eligible frames in the same batch. Split analysis sends individual frames. It can prepare two group requests at a time while the image queue continues in its original order. It compares each prepared request with the final cast, framing and costume before using it. Cancellation stops queued work, though a planner may already have billed a request that started. No extra image is rendered. The pass targets two to six characters in the default scene preset, and skips hidden identities, custom directions and unsupported prompt formats. A missing actor, invalid placement or service failure leaves the first composition in place. Cancelling the job or changing the target still stops the run.
 
@@ -54,6 +60,6 @@ In Auto and Manual, the initial or single-pass planner can receive the associate
 
 ## Scope and limitations
 
-These options affect newly planned, standard NovelAI V5 illustrations. The base preset, V4.5, ComfyUI, direct edits, comic pages, POV mode and previously generated images keep their existing paths. Enabling an option changes the individual request only. The base instructions and saved presets stay untouched.
+These options affect newly planned NovelAI V5 illustrations and comic pages. V4.5, ComfyUI, direct edits, POV mode and previously generated images keep their existing paths. Enabling an option changes the individual request only. The base instructions and saved presets stay untouched.
 
 To check a result, inspect the positive prompt, character captions and centers recorded in History. A reference point locates a character approximately. It cannot force the exact position of fingers or the joint between a hand and a prop. Complex contacts are worth checking at full resolution.
