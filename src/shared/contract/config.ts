@@ -1380,7 +1380,11 @@ export function applyAtelierOverlay<T extends { runtime: unknown; presetCatalog?
  * Chat image generation settings (`asset_maid:v1:config:chat-image-generation-settings`; `aS`/`Km` 157809)
  * ---------------------------------------------------------------------------------------------- */
 
+export type IllustrationSource = "chat" | "separate";
+
 export interface ChatImageGenerationSettings {
+  /** AM 0.9.94: "chat" = simultaneous chat analysis + streaming pre-generation (only active when autoGenerationEnabled). */
+  illustrationSource?: IllustrationSource;
   /** Auto-generate when an AI reply finishes. */
   autoGenerationEnabled: boolean;
   countPolicy: CountPolicy;
@@ -1392,7 +1396,7 @@ export interface ChatImageGenerationSettings {
 export const SPLIT_ANALYSIS_MAX_TOTAL = 30;
 export const MAX_SPLIT_BATCH_SIZE = 10;
 export function createDefaultChatImageGenerationSettings(): ChatImageGenerationSettings {
-  return { autoGenerationEnabled: true, countPolicy: fixedCountPolicy(1), analysisMode: "single", splitAnalysis: { totalCount: null, batchSize: 3 } };
+  return { illustrationSource: "chat", autoGenerationEnabled: true, countPolicy: fixedCountPolicy(1), analysisMode: "single", splitAnalysis: { totalCount: null, batchSize: 3 } };
 }
 export const DEFAULT_CHAT_IMAGE_GENERATION_SETTINGS: Readonly<ChatImageGenerationSettings> = Object.freeze(createDefaultChatImageGenerationSettings());
 /** AM `T2`: max batch size for a split total. */
@@ -1400,21 +1404,23 @@ export function maxSplitBatchSize(totalCount: number): number {
   return Math.min(MAX_SPLIT_BATCH_SIZE, Math.max(1, Math.ceil(totalCount / 2)));
 }
 /**
- * AM `Km` 157826. `maxCount` defaults to 10 (UI); storage load uses unlimited (`UNLIMITED_IMAGE_COUNT`),
+ * AM 0.9.94 `Gp` (was `Km` 157826). `maxCount` defaults to 10 (UI); storage load uses unlimited (`UNLIMITED_IMAGE_COUNT`),
  * developer mode allows unlimited counts.
  */
 export function normalizeChatImageGenerationSettings(value: unknown, fallback: ChatImageGenerationSettings = DEFAULT_CHAT_IMAGE_GENERATION_SETTINGS, maxCount: number = MAX_IMAGE_COUNT): ChatImageGenerationSettings {
-  const r = asRecord(value);
+  const r = asRecord(value ?? fallback);
   const split = asRecord(r.splitAnalysis);
   const positive = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) > 0;
   // AM caps the split total (the UI clamps too; a hand-edited or out-of-band value must not run a larger split).
   const total = positive(split.totalCount) ? Math.min(split.totalCount, SPLIT_ANALYSIS_MAX_TOTAL) : null;
   const batch = positive(split.batchSize) ? split.batchSize : 3;
+  const autoGenerationEnabled = typeof r.autoGenerationEnabled === "boolean" ? r.autoGenerationEnabled : fallback.autoGenerationEnabled;
   // Rebuilt from the known fields: keys of removed features (`webtoonMode`, `comicFormat`) are dropped on the next write.
   return {
+    ...(autoGenerationEnabled && r.illustrationSource === "chat" ? { illustrationSource: "chat" as const } : {}),
     analysisMode: r.analysisMode === "split" && total !== null ? "split" : "single",
     splitAnalysis: { totalCount: total, batchSize: Math.min(batch, total === null ? MAX_SPLIT_BATCH_SIZE : maxSplitBatchSize(total)) },
-    autoGenerationEnabled: typeof r.autoGenerationEnabled === "boolean" ? r.autoGenerationEnabled : fallback.autoGenerationEnabled,
+    autoGenerationEnabled,
     countPolicy: normalizeCountPolicy(r.countPolicy, fallback.countPolicy, maxCount),
   };
 }

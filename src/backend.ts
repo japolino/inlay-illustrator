@@ -1,10 +1,10 @@
 /**
- * Inlay Illustrator backend (Asset Maid 0.9.88 port).
+ * Inlay Illustrator backend (Asset Maid 0.9.94 port).
  *
  * - Per-user runtime (src/backend/runtime.ts): services (storage, LLM, images, image bytes, sources, events, run log),
  *   feature modules (chat pipeline, asset analysis) and the RPC router (src/shared/contract/rpc.ts).
- * - Interceptor: strips our baked illustration blocks (and decodes native-asset suppression carriers) before every LLM request.
- * - Host events: GENERATION_ENDED starts automatic illustration; message/chat/character events keep the pipeline consistent.
+ * - The interceptor removes prior illustrations and prepares the V5 contract for simultaneous turns.
+ * - Stream events can start previews. GENERATION_ENDED finalizes the batch or starts separate analysis.
  * - Frontend channel: fetch-bridge answers and RPC envelopes (other messages are ignored).
  */
 import { createAnalysisModule } from "./backend/analysis/index.js";
@@ -27,9 +27,18 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-spindle.registerInterceptor(async (messages) =>
-  stripForInterceptor(messages as unknown as Parameters<typeof stripForInterceptor>[0]) as unknown as typeof messages
-);
+spindle.registerInterceptor(async (messages, context) => {
+  try {
+    return await runtime.modules(context?.userId).pipeline.interceptRequest(messages, context);
+  } catch (error) {
+    try {
+      runtime.services(context?.userId).log.append("warn", "interceptor", `Request interception fallback: ${errorText(error)}`);
+    } catch {
+      /* ignore */
+    }
+    return stripForInterceptor(messages as unknown as Parameters<typeof stripForInterceptor>[0]) as unknown as typeof messages;
+  }
+});
 
 /* Host events -------------------------------------------------------------------------------- */
 

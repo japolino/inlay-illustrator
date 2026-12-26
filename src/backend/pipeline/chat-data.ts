@@ -87,6 +87,7 @@ export function commitPlanToTree(tree: HistoryTree, plan: IllustrationPlan): His
       parentRevisionId: revision.parentRevisionId,
       status: revision.status,
       requestedCount: Math.max(1, revision.requestedCount),
+      ...(typeof revision.endSlotIndex === "number" ? { endSlotIndex: revision.endSlotIndex } : {}),
       error: revision.error,
       createdAt: revision.createdAt,
       ...(revision.deletedSlotIndices?.length ? { deletedSlotIndices: [...revision.deletedSlotIndices] } : {}),
@@ -137,6 +138,7 @@ export interface BakeSelection {
   revisionId: string;
   blocks: BakeBlock[];
   entryCount: number;
+  endSlotIndex?: number;
 }
 
 /**
@@ -175,7 +177,13 @@ export function bakeSelection(doc: ChatDataDocument, planKey: string, input: { c
       }),
     };
   });
-  return { revisionId: message.activeRevisionId, blocks, entryCount: blocks.length };
+  const activeRev = message.revisions.find((r) => r.revisionId === message.activeRevisionId);
+  return {
+    revisionId: message.activeRevisionId,
+    blocks,
+    entryCount: blocks.length,
+    ...(typeof activeRev?.endSlotIndex === "number" ? { endSlotIndex: activeRev.endSlotIndex } : {}),
+  };
 }
 
 /* ------------------------------------------------------------------------------------------------

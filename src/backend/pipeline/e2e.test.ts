@@ -10,7 +10,7 @@ import type { LlmCompleteRequest } from "../services/types.js";
 import { PRESET_FORMAT, fixedCountPolicy, type GenerationJobSnapshot } from "../../shared/contract/index.js";
 import { atelierServiceOf } from "../services/atelier.js";
 import { cleanMessageContent } from "./markup.js";
-import { createPipelineModule } from "./index.js";
+import { CHAT_ANALYSIS_HIDE_REGEX, createPipelineModule } from "./index.js";
 import { CHAT_ID, createPipelineFixture, finished, STORY, waitFor } from "./testing/fixtures.js";
 
 /** Scripted V5 analyzer (scene graph response) with the active persona as the only actor. */
@@ -79,51 +79,174 @@ function scriptedFreeCharacterAnalyzer(request: LlmCompleteRequest): string {
 }
 
 describe("pipeline end to end over the real engine", () => {
-  test.each(["reuse", "stop", "rewrite", "disabled"])("streamed opening %s", async mode => {
+  test.each(["novelai", "comfyui"] as const)("AM 0.9.94 simultaneous chat streaming pre-generates and reuses cached image (%s)", async (provider) => {
     setEngineEnv(seededEnv(20));
-    const fx = createPipelineFixture({ messages: [{ id: "m1", content: "" }] });
-    Object.assign(fx.config.value.image, { provider: "comfyui", model: "anima", comfyuiWorkflowId: "quick-iris-8192" });
-    Object.assign(fx.config.value.jevConnection, { cinematicAnima: false });
-    const storage = fx.services.storage;
-    await storage.saveChatImageGenerationSettings({ ...await storage.loadChatImageGenerationSettings(),
-      autoGenerationEnabled: mode !== "disabled", countPolicy: fixedCountPolicy(mode === "reuse" ? 2 : 1) });
-    fx.llmReplies.push(scriptedV5Analyzer, scriptedV5Analyzer);
+    const fx = createPipelineFixture({
+      messages: [{ id: "u1", content: "Walk to school.", is_user: true }],
+      chatImageGeneration: { illustrationSource: "chat", autoGenerationEnabled: true, countPolicy: fixedCountPolicy(1) },
+    });
+    if (provider === "comfyui") {
+      Object.assign(fx.config.value.image, { provider: "comfyui", model: "anima", comfyuiWorkflowId: "quick-iris-8192" });
+      Object.assign(fx.config.value.jevConnection, { cinematicAnima: false });
+    }
     const { pipeline } = createPipelineModule(fx.services);
-    const base = { generationId: "g", chatId: CHAT_ID, generationType: "normal" };
+    const base = { generationId: "g-stream", chatId: CHAT_ID, generationType: "normal" };
     try {
-      await pipeline.handleHostEvent("GENERATION_STARTED", base);
-      await pipeline.handleHostEvent("GENERATION_IN_PROGRESS", { ...base, targetMessageId: "m1" });
-      const send = (token: string, seq: number, offset: number, type?: string) =>
-        pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...base, token, seq, offset, type });
-      const prefix = STORY.slice(0, STORY.lastIndexOf("\n\n") + 2);
-      await send("secret thoughts", 1, 0, "reasoning");
-      await send(prefix.slice(0, 70), 2, 0);
-      await send(prefix.slice(0, 70), 2, 0);
+      const intercepted = await pipeline.interceptRequest(
+        [{ role: "user", content: "Walk to school." }],
+        { chatId: CHAT_ID, generationId: "g-stream", generationType: "normal", isDryRun: false, userId: "user-1" } as never,
+      );
+      expect(Array.isArray(intercepted)).toBe(false);
+      const result = intercepted as { messages: Array<{ role: string; content: string }>; breakdown?: Array<{ messageIndex: number; name?: string }> };
+      expect(result.breakdown?.length).toBe(2);
+      const specMsg = result.messages[result.breakdown![0]!.messageIndex]!;
+      const turnMsg = result.messages[result.breakdown![1]!.messageIndex]!;
+      expect(specMsg.role).toBe("system");
+      expect(specMsg.content).toContain("[[AM-SLOT]]");
+      expect(turnMsg.role).toBe("system");
+      // Extract the persona candidate key from the injected specification JSON.
+      const specJson = JSON.parse(specMsg.content.slice(specMsg.content.indexOf('{"analyzer_catalog"'), specMsg.content.lastIndexOf("}") + 1));
+      const actorKey = specJson.actor_candidates[0].candidateKey;
+      const slotPayload = JSON.stringify({
+        illustrations: [
+          {
+            actor_roster: [{ actorId: "actor_1", candidateKey: actorKey }],
+            interaction: { items: [], modifiers: [], instructions: [] },
+            frame_placement: {
+              sizeId: 2,
+              modifiers: [{ id: "scene.rating", options: ["sfw"] }, { id: "scene.environment", options: ["outdoors"] }],
+              freeTags: ["school gate"],
+              instruction: "",
+              items: [{ actorId: "actor_1", center: { x: 0.5, y: 0.5 } }],
+            },
+            actor_detail: [{ actorId: "actor_1", placementIndex: 0, actions: [], modifiers: [{ id: "expression.general", options: ["light_smile"] }], freeTags: [], poseInstruction: "", actionInstruction: "running", objectInstruction: "" }],
+            camera: { modifiers: [], instruction: "" },
+          },
+        ],
+      });
+
+      const [p1, p2, p3] = STORY.split("\n\n");
+      const rawReply = `${p1}\n\n[[AM-SLOT]]${slotPayload}[[/AM-SLOT]]\n${p2}\n\n${p3}`;
+
+      // Verify the display regex hides the inline [[AM-SLOT]] block cleanly during streaming and when complete.
+      const displayRe = new RegExp(CHAT_ANALYSIS_HIDE_REGEX, "gi");
+      expect(rawReply.replace(displayRe, "")).toBe(`${p1}\n\n${p2}\n\n${p3}`);
+      expect(`${p1}\n\n[[AM-SLOT]]{"illustrations":[`.replace(displayRe, "")).toBe(`${p1}\n`);
+      expect(`${p1}\n\n[[AM-SL`.replace(displayRe, "")).toBe(`${p1}\n`);
+      expect("Keep [normal brackets] untouched.".replace(displayRe, "")).toBe("Keep [normal brackets] untouched.");
+
+      await pipeline.handleHostEvent("GENERATION_STARTED", { ...base, targetMessageId: "m1" });
+      await pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...base, token: "hidden reasoning", seq: 1, type: "reasoning" });
+      const cut = rawReply.indexOf("[[/AM-SLOT]]") + "[[/AM-SLOT]]".length;
+      await pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...base, token: rawReply.slice(0, cut), seq: 2 });
+      await pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...base, token: rawReply.slice(0, cut), seq: 2 }); // duplicate seq ignored
+      // Pre-generation runs immediately mid-stream without calling the separate analyzer LLM.
+      await waitFor(() => fx.imageRequests.length === 1, 5000);
       expect(fx.llmRequests).toHaveLength(0);
-      await send(prefix.slice(70), 3, 70);
-      if (mode !== "disabled") await waitFor(() => fx.imageRequests.length === 1, 3000);
-      expect(fx.message("m1").content).toBe("");
-      expect(finished(fx)).toHaveLength(0);
-      if (mode === "stop") {
-        await pipeline.handleHostEvent("GENERATION_STOPPED", base);
-        expect(fx.message("m1").content).toBe("");
-        return;
-      }
-      const content = mode === "rewrite" ? STORY.replace("waved", "smiled") : STORY;
-      fx.setMessages([{ id: "m1", content }]);
-      await pipeline.handleGenerationEnded({ ...base, messageId: "m1", content });
-      if (mode === "disabled") {
-        expect(fx.llmRequests).toHaveLength(0);
-        return;
-      }
-      await waitFor(() => finished(fx).length > 0, 5000);
-      expect(finished(fx)[0]!.error).toBeUndefined();
-      expect(fx.imageRequests).toHaveLength(2);
-      expect(JSON.stringify(fx.llmRequests[0])).not.toContain("secret thoughts");
-      const data = await storage.loadChatData(CHAT_ID);
-      const entries = Object.values(data.history.entriesById);
-      expect(entries.length).toBe(mode === "reuse" ? 2 : 1);
-    } finally { pipeline.dispose(); setEngineEnv(null); }
+
+      await pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...base, token: rawReply.slice(cut), seq: 3 });
+      fx.setMessages([
+        { id: "u1", content: "Walk to school.", is_user: true },
+        { id: "m1", content: rawReply },
+      ]);
+      await pipeline.handleGenerationEnded({ ...base, messageId: "m1", content: rawReply });
+      await waitFor(() => finished(fx).length > 0 && finished(fx).some((f) => !f.jobId.startsWith("stream:")), 5000);
+      const jobDone = finished(fx).find((f) => !f.jobId.startsWith("stream:"))!;
+      expect(jobDone.result).toBe("completed");
+      expect(jobDone.error).toBeUndefined();
+      // Cached pre-generated image was reused on settlement — zero duplicate image requests, zero analyzer LLM calls!
+      expect(fx.imageRequests).toHaveLength(1);
+      expect(fx.llmRequests).toHaveLength(0);
+      const baked = fx.message("m1").content;
+      expect(baked).toContain("data-inlay-illustrator-image-id=");
+      expect(baked).not.toContain("[[AM-SLOT]]");
+      expect(cleanMessageContent(baked)).toBe(STORY);
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
+  }, 12000);
+
+  test("AM 0.9.94 simultaneous chat: stop cleans up pre-generated image, non-streaming end-of-message slot works, missing block reports ej_94", async () => {
+    setEngineEnv(seededEnv(21));
+    const fx = createPipelineFixture({
+      messages: [{ id: "u1", content: "Hello.", is_user: true }],
+      chatImageGeneration: { illustrationSource: "chat", autoGenerationEnabled: true, countPolicy: fixedCountPolicy(1) },
+    });
+    const { pipeline } = createPipelineModule(fx.services);
+    try {
+      // 1) Non-streaming reply with end-of-message slot (single paragraph -> endSlotIndex = 0).
+      const intercepted = await pipeline.interceptRequest(
+        [{ role: "user", content: "Hello." }],
+        { chatId: CHAT_ID, generationId: "g-end", generationType: "normal", isDryRun: false, userId: "user-1" } as never,
+      ) as { messages: Array<{ role: string; content: string }>; breakdown: Array<{ messageIndex: number }> };
+      const specMsg = intercepted.messages[intercepted.breakdown[0]!.messageIndex]!;
+      const specJson = JSON.parse(specMsg.content.slice(specMsg.content.indexOf('{"analyzer_catalog"'), specMsg.content.lastIndexOf("}") + 1));
+      const actorKey = specJson.actor_candidates[0].candidateKey;
+      const singlePara = "Alice stood alone by the quiet school gate as evening fell.";
+      const slotPayload = JSON.stringify({
+        illustrations: [
+          {
+            actor_roster: [{ actorId: "actor_1", candidateKey: actorKey }],
+            interaction: { items: [], modifiers: [], instructions: [] },
+            frame_placement: { sizeId: 1, modifiers: [{ id: "scene.rating", options: ["sfw"] }], freeTags: ["sunset"], instruction: "", items: [{ actorId: "actor_1", center: { x: 0.5, y: 0.5 } }] },
+            actor_detail: [{ actorId: "actor_1", placementIndex: 0, actions: [], modifiers: [{ id: "expression.general", options: ["light_smile"] }], freeTags: [], poseInstruction: "", actionInstruction: "", objectInstruction: "" }],
+            camera: { modifiers: [], instruction: "" },
+          },
+        ],
+      });
+      const rawEndReply = `${singlePara}\n\n[[AM-SLOT]]${slotPayload}[[/AM-SLOT]]`;
+      fx.setMessages([
+        { id: "u1", content: "Hello.", is_user: true },
+        { id: "m-end", content: rawEndReply },
+      ]);
+      const finishedEvents = () =>
+        fx.events
+          .filter((e) => e.event === "generation.finished")
+          .map((e) => e.payload as { jobId: string; chatId: string; messageKey: string; result: string; error?: { message: string } });
+      await pipeline.handleGenerationEnded({ generationId: "g-end", chatId: CHAT_ID, messageId: "m-end", content: rawEndReply, generationType: "normal" });
+      await waitFor(() => finishedEvents().some((f) => f.messageKey === "illustration:m-end@0"), 5000);
+      const endDone = finishedEvents().find((f) => f.messageKey === "illustration:m-end@0")!;
+      expect(endDone.result).toBe("completed");
+      const doc = await fx.services.storage.loadChatData(CHAT_ID);
+      const rev = doc.history.messagesByKey["illustration:m-end@0"]!.revisions[0]!;
+      expect(rev.endSlotIndex).toBe(0);
+      const bakedEnd = fx.message("m-end").content;
+      expect(bakedEnd).toContain("data-inlay-illustrator-image-id=");
+      expect(bakedEnd).not.toContain("[[AM-SLOT]]");
+      expect(cleanMessageContent(bakedEnd)).toBe(cleanMessageContent(rawEndReply));
+      expect(cleanMessageContent(bakedEnd).trim()).toBe(singlePara);
+
+      // 2) Cancelled streaming turn cleans up its pre-generated preview image.
+      await pipeline.interceptRequest(
+        [{ role: "user", content: "Cancel me." }],
+        { chatId: CHAT_ID, generationId: "g-stop", generationType: "normal", isDryRun: false, userId: "user-1" } as never,
+      );
+      await pipeline.handleHostEvent("GENERATION_STARTED", { generationId: "g-stop", chatId: CHAT_ID, targetMessageId: "m-stop", generationType: "normal" });
+      await pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { generationId: "g-stop", chatId: CHAT_ID, token: rawEndReply, seq: 1 });
+      await waitFor(() => fx.imageRequests.length === 2, 5000);
+      await pipeline.handleHostEvent("GENERATION_STOPPED", { generationId: "g-stop", chatId: CHAT_ID });
+      await waitFor(() => fx.deletedImageIds.length === 1, 3000);
+      expect(fx.deletedImageIds).toHaveLength(1);
+
+      // 3) Reply with zero [[AM-SLOT]] blocks in Simultaneous mode reports ej_94 clearly.
+      await pipeline.interceptRequest(
+        [{ role: "user", content: "Another turn." }],
+        { chatId: CHAT_ID, generationId: "g-miss", generationType: "normal", isDryRun: false, userId: "user-1" } as never,
+      );
+      fx.setMessages([
+        { id: "u1", content: "Hello.", is_user: true },
+        { id: "m-miss", content: STORY },
+      ]);
+      await pipeline.handleGenerationEnded({ generationId: "g-miss", chatId: CHAT_ID, messageId: "m-miss", content: STORY, generationType: "normal" });
+      await waitFor(() => finishedEvents().some((f) => f.messageKey === "illustration:m-miss@0"), 5000);
+      const missDone = finishedEvents().find((f) => f.messageKey === "illustration:m-miss@0")!;
+      expect(missDone.result).toBe("failed");
+      expect(missDone.error?.message).toContain("No completed simultaneous chat analysis");
+    } finally {
+      pipeline.dispose();
+      setEngineEnv(null);
+    }
   }, 12000);
 
   test("V5 free character generation persists the generated character into the character document", async () => {

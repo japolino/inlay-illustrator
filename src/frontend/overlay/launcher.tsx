@@ -5,7 +5,7 @@ import { RUNTIME_CORNER_OPTIONS, type RuntimeCorner, type RuntimeCornerPreferenc
 import { LAUNCHER_LABELS as L } from "./labels.js";
 import { resolveImageConnection } from "./settings/image-model.js";
 import { useStore, type FrontendStore } from "./store.js";
-import { Button, Select, SettingsIcon, Switch, cn } from "./ui/index.js";
+import { Button, Select, SettingsIcon, cn } from "./ui/index.js";
 
 export type LauncherPanelProps = {
   app: AppController;
@@ -67,13 +67,27 @@ function LauncherBody({ app, store, onOpen, onOpenSettings, corner: cornerPrefer
         <StatusRow label={L.jobs} value={jobs.length ? jobs.join(" · ") : L.idle} />
       </section>
       {chatSettings ? (
-        <label class="flex items-center justify-between gap-3 rounded-md bg-card px-3 py-2">
+        <div class="flex items-center justify-between gap-3 rounded-md bg-card px-3 py-2">
           <span class="grid gap-0.5">
-            <span class="text-xs font-bold">{L.autoGeneration}</span>
+            <span class="text-xs font-bold" id="ii-launcher-generation-mode">{L.autoGeneration}</span>
             <span class="text-2xs text-muted-foreground">{L.autoGenerationHint}</span>
           </span>
-          <Switch aria-label={L.autoGeneration} checked={chatSettings.autoGenerationEnabled} onCheckedChange={(checked) => void app.setChatImageGeneration({ ...chatSettings, autoGenerationEnabled: checked })} />
-        </label>
+          <div class="w-36 shrink-0">
+            <Select<"chat" | "auto" | "manual">
+              native
+              aria-labelledby="ii-launcher-generation-mode"
+              value={chatSettings.autoGenerationEnabled && chatSettings.illustrationSource === "chat" ? "chat" : chatSettings.autoGenerationEnabled ? "auto" : "manual"}
+              options={[...L.generationModes]}
+              onValueChange={(mode) =>
+                void app.setChatImageGeneration({
+                  ...chatSettings,
+                  autoGenerationEnabled: mode !== "manual",
+                  illustrationSource: mode === "chat" ? "chat" : "separate",
+                })
+              }
+            />
+          </div>
+        </div>
       ) : null}
       <div class="flex items-center justify-between gap-3 rounded-md bg-card px-3 py-2">
         <span class="text-xs font-bold" id="ii-launcher-runtime-corner">{L.runtimeCorner}</span>

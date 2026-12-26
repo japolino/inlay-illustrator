@@ -29,6 +29,8 @@ function insertionPoint(bubble: Element, nodes: Element[], preview: Illustration
 }
 
 function scrollParent(bubble: Element): Element | null {
+  const list = bubble.closest('[data-chat-scroll="true"]');
+  if (list) return list;
   const doc = bubble.ownerDocument;
   for (let node = bubble.parentElement; node; node = node.parentElement) {
     if (node.clientHeight && /auto|scroll|overlay/.test(doc.defaultView?.getComputedStyle(node).overflowY ?? "")) return node;
@@ -36,36 +38,55 @@ function scrollParent(bubble: Element): Element | null {
   return doc.scrollingElement;
 }
 
-/** Measure the reader's paragraph, including a following message if the changing bubble is above the viewport.
- * Resolve it again by message and paragraph after a host re-render. Never undo scrolling since the measurement. */
+const MEDIA = "[data-ii-preview]," + BLOCK_SELECTOR;
+const frameId = (el: Element) => el.getAttribute("data-ii-preview") ?? el.getAttribute("data-inlay-illustrator-slot-id");
+
+/** Preserve a visible paragraph or image, even when a virtualized row has
+ * been replaced. Only follow the end if the user was actually at the end. */
 export function capturePosition(scroller: Element, synchronous = false): () => void {
   const top = scroller.scrollTop;
   if (!scroller.clientHeight) return () => {};
   const bottom = scroller.scrollHeight - scroller.clientHeight - top <= 3 && scroller.scrollHeight > scroller.clientHeight;
-  const y = scroller === scroller.ownerDocument.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
-  const anchor = !bottom && [...scroller.querySelectorAll("[data-message-id] :is(" + PROSE + ")")].find((el) => {
-    if (el.closest(EXCLUDED)) return false;
-    const rect = el.getBoundingClientRect();
-    return rect.bottom > y && rect.top < y + scroller.clientHeight;
-  });
-  const message = anchor ? anchor.closest("[data-message-id]") : null;
+  const root = scroller === scroller.ownerDocument.scrollingElement;
+  const rect = scroller.getBoundingClientRect();
+  const scale = !root && rect.height && (scroller as HTMLElement).offsetHeight ? rect.height / (scroller as HTMLElement).offsetHeight : 1;
+  const y = root ? 0 : rect.top;
+  const anchor = !bottom ? [...scroller.querySelectorAll("[data-message-id] :is(" + PROSE + "," + MEDIA + ")")].find((el) => {
+    if (!el.matches(MEDIA) && (el.closest(EXCLUDED) || el.querySelector(PROSE) || !el.textContent?.trim())) return false;
+    const box = el.getBoundingClientRect();
+    return box.bottom > y && box.top < y + scroller.clientHeight * scale && box.bottom > box.top;
+  }) : undefined;
+  const message = anchor?.closest("[data-message-id]");
   const id = message?.getAttribute("data-message-id");
-  const index = message && anchor ? paragraphs(message).indexOf(anchor) : -1;
-  const oldY = anchor ? anchor.getBoundingClientRect().top : 0;
+  const media = anchor && frameId(anchor);
+  const index = message && anchor && !media ? paragraphs(message).indexOf(anchor) : -1;
+  const sample = index >= 0 ? clean(anchor?.textContent ?? "").slice(0, 68) : "";
+  const oldY = anchor ? anchor.getBoundingClientRect().top - y : 0;
   return () => {
-    // Chromium can adjust scrollTop during layout in the same JS task. Only
-    // delayed restores can race with a new scroll from the reader.
     if (!scroller.isConnected || (!synchronous && Math.abs(scroller.scrollTop - top) > 1)) return;
     if (bottom) {
-      scroller.scrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    } else if (anchor) {
+      const end = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      if (Math.abs(scroller.scrollTop - end) > 0.5) scroller.scrollTop = end;
+      return;
+    }
+    if (!anchor) return;
+    let next: Element | undefined = anchor.isConnected ? anchor : undefined;
+    if (!next) {
       const current = message?.isConnected ? message :
-        [...scroller.querySelectorAll("[data-message-id]")].reverse().find((el) => el.getAttribute("data-message-id") === id);
-      const next = anchor.isConnected ? anchor : current && paragraphs(current)[index];
-      if (next) {
-        const delta = next.getBoundingClientRect().top - oldY;
-        if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
+        [...scroller.querySelectorAll("[data-message-id]")].reverse().find(el => el.getAttribute("data-message-id") === id);
+      if (!current) return;
+      if (media) next = [...current.querySelectorAll(MEDIA)].find(el => frameId(el) === media);
+      else {
+        const candidates = paragraphs(current);
+        next = candidates[index];
+        if (sample && !clean(next?.textContent ?? "").startsWith(sample)) {
+          next = candidates.find(el => clean(el.textContent ?? "").startsWith(sample));
+        }
       }
+    }
+    if (next) {
+      const delta = (next.getBoundingClientRect().top - (root ? 0 : scroller.getBoundingClientRect().top) - oldY) / scale;
+      if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
     }
   };
 }
@@ -76,6 +97,8 @@ interface Frame {
   frame: HTMLElement;
   layout: string;
   imageId?: string;
+  overlay: boolean;
+  jobId?: string;
 }
 
 export function createPreviewLayer(
@@ -85,41 +108,101 @@ export function createPreviewLayer(
   const frames = new Map<string, Frame>();
   let scroller: Element | null = null;
   let restore: (() => void) | undefined;
-  const measure = () => { restore = scroller && frames.size ? capturePosition(scroller) : undefined; };
-  // History and single-slot rerolls replace baked HTML directly. Keep a one-shot anchor until that block leaves.
+  const measure = () => { restore = scroller && frames.size ? capturePosition(scroller, true) : undefined; };
   const replacements = new Map<Element, { restore: () => void; expires: number }>();
   let pendingMeasure: number | undefined;
+  let correcting: number | undefined;
+  let resize: ResizeObserver | undefined;
+  const stopResize = () => { resize?.disconnect(); resize = undefined; };
+  let locked: (() => void) | undefined;
+  const events = (el: Element) => el === el.ownerDocument.scrollingElement ? el.ownerDocument : el;
   const onScroll = () => {
     const view = scroller?.ownerDocument.defaultView;
-    if (!view || pendingMeasure !== undefined) return;
+    if (!view || pendingMeasure !== undefined || locked) return;
     pendingMeasure = view.requestAnimationFrame(() => {
       pendingMeasure = undefined;
-      measure();
+      if (!locked) measure();
     });
+  };
+  // Never pull a reader back after a wheel, touch, drag or keyboard gesture.
+  const interrupt = () => {
+    stopResize();
+    if (correcting !== undefined) scroller?.ownerDocument.defaultView?.cancelAnimationFrame(correcting);
+    correcting = undefined;
+    locked = undefined;
+    restore = undefined;
+    replacements.clear();
+    onScroll();
   };
   const watch = (next: Element | null) => {
     if (scroller === next) return;
-    const events = (el: Element) => el === el.ownerDocument.scrollingElement ? el.ownerDocument : el;
+    stopResize();
     if (scroller) {
       events(scroller).removeEventListener("scroll", onScroll);
+      for (const type of ["wheel", "touchstart", "pointerdown"]) events(scroller).removeEventListener(type, interrupt, true);
+      scroller.ownerDocument.removeEventListener("keydown", interrupt, true);
       if (pendingMeasure !== undefined) scroller.ownerDocument.defaultView?.cancelAnimationFrame(pendingMeasure);
-      pendingMeasure = undefined;
+      if (correcting !== undefined) scroller.ownerDocument.defaultView?.cancelAnimationFrame(correcting);
+      pendingMeasure = correcting = undefined;
     }
     scroller = next;
-    if (next) events(next).addEventListener("scroll", onScroll, { passive: true });
-    restore = undefined;
+    if (next) {
+      events(next).addEventListener("scroll", onScroll, { passive: true });
+      for (const type of ["wheel", "touchstart", "pointerdown"]) events(next).addEventListener(type, interrupt, { capture: true, passive: true });
+      next.ownerDocument.addEventListener("keydown", interrupt, true);
+    }
+    locked = restore = undefined;
   };
+
+  // Lumiverse measures its absolute-positioned rows a frame later. A synchronous
+  // correction alone can be clamped to the previous virtual scroll range.
+  function settle(correct: () => void) {
+    const view = scroller?.ownerDocument.defaultView;
+    if (correcting !== undefined) view?.cancelAnimationFrame(correcting);
+    let remaining = 4;
+    locked = correct;
+    stopResize();
+    // Saved messages have a second anchor owned by Lumiverse. Its observer
+    // adjusts scrollTop from the row-relative delta, independent of our
+    // scrollTop correction. Read the *remaining* displacement after that
+    // observer, before paint, including the host's delayed size update.
+    if (view?.ResizeObserver && scroller) {
+      resize = new view.ResizeObserver(() => { if (locked === correct) correct(); });
+      resize.observe(scroller);
+      for (const row of scroller.querySelectorAll("[data-virtual-index]")) resize.observe(row);
+    }
+    const tick = () => {
+      if (locked !== correct) return;
+      correct();
+      if (remaining-- > 0 && view?.requestAnimationFrame) correcting = view.requestAnimationFrame(tick);
+      else {
+        locked = undefined;
+        correcting = undefined;
+        stopResize();
+        if (!frames.size) watch(null);
+        else restore = correct;
+      }
+    };
+    tick();
+  }
+  const detached = () => [...frames.values()].some(f => !f.wrapper.isConnected);
 
   const layoutKey = (p: IllustrationPreview, width: number) => [p.width, p.height, width].join("/");
   const frameStyle = (p: IllustrationPreview, width: number) =>
     illustrationBlockStyles(p.width, p.height, width).frame +
     "background:linear-gradient(135deg,#84776818,#8477680a);box-shadow:inset 0 0 0 1px #84776826";
 
-  function mount(target: Element, position: InsertPosition, p: IllustrationPreview, width: number, overlay: boolean): Frame {
+  function mount(target: Element, position: InsertPosition, p: IllustrationPreview, width: number, overlay: boolean, reuse?: Frame): Frame {
     const wrapper = inject(target, position);
     const styles = illustrationBlockStyles(p.width, p.height, width);
     wrapper.setAttribute("data-ii-preview", p.slotId);
     wrapper.setAttribute("style", overlay ? "position:absolute;inset:0;pointer-events:none" : styles.wrapper);
+    if (reuse && reuse.overlay === overlay) {
+      wrapper.appendChild(reuse.frame);
+      reuse.wrapper = wrapper;
+      reuse.target = target;
+      return reuse;
+    }
     const frame = wrapper.ownerDocument.createElement("span");
     frame.style.cssText = overlay ? "display:block;position:absolute;inset:0" :
       frameStyle(p, width);
@@ -130,7 +213,7 @@ export function createPreviewLayer(
       status.textContent = "Illustrating…";
       frame.appendChild(status);
     }
-    return { wrapper, frame, target, layout: layoutKey(p, width) };
+    return { wrapper, frame, target, overlay, layout: layoutKey(p, width) };
   }
 
   function reveal(current: Frame, p: IllustrationPreview) {
@@ -154,6 +237,7 @@ export function createPreviewLayer(
   }
 
   return {
+    detached,
     protect(block: Element) {
       const parent = scrollParent(block);
       if (parent) replacements.set(block, { restore: capturePosition(parent), expires: Date.now() + 4000 });
@@ -168,30 +252,41 @@ export function createPreviewLayer(
       }
       if (!rows.length && !frames.size) return;
       if (rows.length) watch(scrollParent(rows[0]!.bubble));
-      // Restore after the host's final bake, then guard this batch of our own insertions/removals.
-      if ([...frames.values()].some((f) => !f.wrapper.isConnected)) restore?.();
-      const correct = scroller && capturePosition(scroller, true);
+      // Measure once per layout change. A host markdown swap needs the
+      // position from before the swap, including during the final bake.
+      let correct: (() => void) | undefined;
+      const preserve = () => {
+        if (!correct && scroller) correct = locked ?? restore ?? capturePosition(scroller, true);
+      };
       const live = new Set<string>();
       for (const { bubble, job, blocks } of rows) {
         const nodes = paragraphs(bubble);
         for (const p of job.previews ?? []) {
-          const key = job.jobId + "/" + p.slotId;
+          // The toast carries progress for automatic jobs. Adding a full
+          // empty block for every queued image would shove the reader ahead.
+          if (job.attemptKind === "automatic" && !p.imageId) continue;
+          // The preview and final job have different IDs but share the slot.
+          const key = job.chatId + "/" + job.messageKey + "/" + p.slotId;
           const block = blocks.find((b) => b.attrs.slotId === p.slotId);
           if (block && (!p.imageId || block.attrs.imageId === p.imageId)) continue;
           const point = block ? { target: block.frame, position: "beforeend" as const } : insertionPoint(bubble, nodes, p);
           if (!point) continue;
           let current = frames.get(key);
-          if (current && (!current.wrapper.isConnected || current.target !== point.target)) {
-            remove(current.wrapper);
-            frames.delete(key);
-            current = undefined;
-          }
-          if (!current) {
-            current = mount(point.target, point.position, p, width, !!block);
+          if (!current || !current.wrapper.isConnected || current.target !== point.target || current.overlay !== !!block) {
+            preserve();
+            if (current) remove(current.wrapper);
+            current = mount(point.target, point.position, p, width, !!block, current);
             frames.set(key, current);
+          }
+          // Host footer controls can appear on the stream -> saved-message
+          // handoff, even when the image nodes stay mounted.
+          if (current.jobId !== job.jobId) {
+            preserve();
+            current.jobId = job.jobId;
           }
           // Keep the node and scroll anchor when the provider corrects the planned size.
           if (!block && current.layout !== layoutKey(p, width)) {
+            preserve();
             current.layout = layoutKey(p, width);
             current.frame.style.cssText = frameStyle(p, width);
           }
@@ -200,12 +295,13 @@ export function createPreviewLayer(
         }
       }
       for (const [key, item] of frames) if (!live.has(key)) {
+        preserve();
         remove(item.wrapper);
         frames.delete(key);
       }
-      correct?.();
-      if (!frames.size) watch(null);
-      measure();
+      if (correct) settle(correct);
+      else if (!frames.size && !locked) watch(null);
+      else if (!locked && !restore) measure();
     },
     destroy() {
       watch(null);

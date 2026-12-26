@@ -7,7 +7,7 @@ import expected from "../__fixtures__/core/v5-catalog-hashes.json";
 import { setEngineEnv } from "./env";
 import { seededEnv } from "../testing/env";
 
-describe("generated Asset Maid 0.9.93.2 core", () => {
+describe("generated Asset Maid 0.9.94 core", () => {
   test("bundled V5 raw config (Gl) and its normalized copy (Od) equal the shipped dumps", () => {
     expect(JSON.parse(JSON.stringify(core.NOVELAI_V5_RAW_CONFIG))).toEqual(rawConfigJson);
     expect(JSON.parse(JSON.stringify(core.NOVELAI_V5_NORMALIZED_RAW_CONFIG))).toEqual(normalizedRawConfigJson);

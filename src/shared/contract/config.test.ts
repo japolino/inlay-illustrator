@@ -259,6 +259,12 @@ describe("chat image generation settings (Km parity)", () => {
     expect(settings.splitAnalysis).toEqual({ totalCount: SPLIT_ANALYSIS_MAX_TOTAL, batchSize: 10 });
     expect(settings.analysisMode).toBe("split");
   });
+  test("AM 0.9.94 illustrationSource: fresh defaults use chat; saved separate settings stay separate; manual drops chat", () => {
+    expect(normalizeChatImageGenerationSettings(undefined).illustrationSource).toBe("chat");
+    expect(normalizeChatImageGenerationSettings({ autoGenerationEnabled: true }).illustrationSource).toBeUndefined();
+    expect(normalizeChatImageGenerationSettings({ autoGenerationEnabled: true, illustrationSource: "chat" }).illustrationSource).toBe("chat");
+    expect(normalizeChatImageGenerationSettings({ autoGenerationEnabled: false, illustrationSource: "chat" }).illustrationSource).toBeUndefined();
+  });
 });
 
 describe("AM 0.9.90 stored-data migrations", () => {

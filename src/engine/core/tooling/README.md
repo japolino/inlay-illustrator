@@ -9,12 +9,12 @@ They need `acorn` and `eslint-scope` (devDependencies). Run everything from the 
 
 ## Current upstream
 
-Use [0.9.93.2](https://github.com/acahaAM/Asset-Maid/commit/3e61d741cd55008893c3c4be03100666f4719c2c).
-Its `AssetMaid.js` SHA-256 is `46439f28d78b706f289f37ed98ba4f5cf1f737383f0dd09560ba36bdf0981cf7`.
-Use the steps below from 0.9.90 (`86e4a4d`) through 0.9.91 (`5b242c8`) to 0.9.93.2 (`3e61d74`).
-For the second pass use `OLD=0.9.91.n90`, `AM_NEW_SUFFIX=_932` and output `0.9.93.2.n90.js`.
+Use [0.9.94](https://github.com/acahaAM/Asset-Maid/commit/0eafd3f195e05526e5a383f715cd932af4da3187).
+Its `AssetMaid.js` SHA-256 is `0051a80a94e652769ab6cc2f6816524dc4a494a55042a69975966aaecf6fb3c1`.
+Use the steps below from 0.9.90 (`86e4a4d`) through 0.9.91 (`5b242c8`) and 0.9.93.2 (`3e61d74`) to 0.9.94 (`0eafd3f`).
+For the 0.9.94 pass use `OLD=0.9.93.2.n90`, `AM_NEW_SUFFIX=_94` and output `0.9.94.n90.js`.
 Pipe the raw source to Prettier on stdin if the ignored working directory causes it to skip formatting.
-The second comparison reported nine differences in UI and host functions outside all three slices.
+The 0.9.94 check-diff reported eleven differences in UI components outside all three slices (`check hits: []` for all three manifests).
 Confirm no changed unit occurs in the generated manifests before reusing this result.
 
 ## The idea

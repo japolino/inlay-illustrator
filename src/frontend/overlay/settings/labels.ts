@@ -322,7 +322,11 @@ export const SYSTEM_LABELS = {
   developerModeEnabled: "Developer mode enabled.",
   developerModeDisabled: "Developer mode disabled.",
   chatImages: "Chat image generation",
-  autoGeneration: { title: "Automatic generation", description: "Generates illustrations when an AI reply finishes." },
+  autoGeneration: {
+    title: "Generation mode",
+    description: "Simultaneous embeds V5 scene analysis into the chat reply and pre-generates images while streaming; Auto analyzes after each reply; Manual runs only on click.",
+  },
+  generationModes: { chat: "Simultaneous", auto: "Auto", manual: "Manual" },
   countMode: { title: "Image count", description: "Number of illustrations per message." },
   countModes: { fixed: "Fixed", range: "Range" },
   count: "Image count",

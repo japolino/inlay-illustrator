@@ -5,7 +5,7 @@
  * - native asset suppression carriers (AM `Vyt` 120803 / `zbe` 120771 / `cH` 120818 in ../inlay-content.ts, `Yyt` 120824 here);
  * - bake: insert illustration blocks at Asset Maid's paragraph insertion offsets (AM `oIe` 171484-171538).
  */
-import type { BakeBlock } from "../../shared/contract/index.js";
+import { ILLUSTRATION_ATTR, type BakeBlock } from "../../shared/contract/index.js";
 import {
   buildIllustrationSlots,
   detectNativeAssetMarkups,
@@ -15,6 +15,7 @@ import {
   type NativeAssetMarkup,
   type ParagraphSlotSplit,
 } from "../../engine/text/index.js";
+import { stripChatAnalysisBlocks, stripChatAnalysisPromptMessages } from "../../engine/v5/chat-analysis.js";
 import { cleanInlayText, decodeSuppressionCarriers, encodeSuppressionCarrier, removeSuppressionCarriers, suppressionCarrierId } from "../inlay-content.js";
 
 export { decodeSuppressionCarriers, encodeSuppressionCarrier, removeSuppressionCarriers, suppressionCarrierId };
@@ -44,9 +45,9 @@ export function suppressNativeMarkups(text: string, markups: readonly NativeAsse
  * Clean text (what the LLM / analyzer / slotter sees)
  * ---------------------------------------------------------------------------------------------- */
 
-/** Strip every baked block (current + legacy) and decode suppression carriers. Idempotent. */
+/** Strip every baked block (current + legacy), decode suppression carriers, and strip inline chat-analysis blocks (`eF_94`). Idempotent. */
 export function cleanMessageContent(content: string): string {
-  return cleanInlayText(String(content ?? ""));
+  return stripChatAnalysisBlocks(cleanInlayText(String(content ?? "")));
 }
 
 /** Interceptor message shape (subset of `LlmMessageDTO`). */
@@ -62,7 +63,8 @@ export interface InterceptorMessage {
  * messages keep their identity.
  */
 export function stripForInterceptor<T extends InterceptorMessage>(messages: readonly T[]): T[] {
-  return messages.map((message) => {
+  const withoutPrompts = stripChatAnalysisPromptMessages(messages);
+  return withoutPrompts.map((message) => {
     if (typeof message.content === "string") {
       const content = cleanMessageContent(message.content);
       return content === message.content ? message : { ...message, content };
@@ -85,21 +87,32 @@ export function stripForInterceptor<T extends InterceptorMessage>(messages: read
  * ---------------------------------------------------------------------------------------------- */
 
 /** Paragraph slots of a message (AM `nIe` 171443) computed on the clean text. */
-export function messageSlots(messageKey: string, content: string, detectors: readonly NativeAssetDetector[] = []): IllustrationSlotBuild & { clean: string } {
+export function messageSlots(
+  messageKey: string,
+  content: string,
+  detectors: readonly NativeAssetDetector[] = [],
+  includeEnd = false,
+): IllustrationSlotBuild & { clean: string } {
   const clean = cleanMessageContent(content);
-  return { ...buildIllustrationSlots({ messageKey, content: clean, nativeAssetDetectors: [...detectors] }), clean };
+  return { ...buildIllustrationSlots({ messageKey, content: clean, nativeAssetDetectors: [...detectors], includeEnd }), clean };
 }
 
-/** AM `rIe` 171433 over a text that may contain carriers: paragraph text drops carriers and native markups. */
-function splitWithoutMarkups(messageKey: string, text: string, markups: readonly string[]): ParagraphSlotSplit {
+/** AM `YNe_94` (was `rIe` 171433) over a text that may contain carriers: paragraph text drops carriers and native markups. */
+function splitWithoutMarkups(messageKey: string, text: string, markups: readonly string[], includeEnd = false): ParagraphSlotSplit {
   const list = [...new Set(markups.map((m) => String(m ?? "")).filter(Boolean))].sort((a, b) => b.length - a.length);
   return splitParagraphSlots(messageKey, text, {
+    includeEnd,
     paragraphText(raw) {
       let out = removeSuppressionCarriers(raw);
       for (const m of list) out = out.split(m).join("");
       return out;
     },
   });
+}
+
+function markAddedEndBreak(html: string): string {
+  if (html.includes(ILLUSTRATION_ATTR.addedEndBreak)) return html;
+  return html.replace(/<div\b/iu, `<div ${ILLUSTRATION_ATTR.addedEndBreak}="true"`);
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -116,6 +129,8 @@ export interface BakeInput {
   /** `nativeAssetVisibility === "hidden"` and the revision has entries (AM `kr` 173295). */
   suppressNative: boolean;
   nativeAssetDetectors?: readonly NativeAssetDetector[];
+  /** AM 0.9.94: slot index placed after the final paragraph (`atEnd`). */
+  endSlotIndex?: number;
 }
 
 export interface BakeResult {
@@ -135,9 +150,10 @@ export function bakeMessage(input: BakeInput): BakeResult {
   const markups = detectNativeAssetMarkups(clean, { customImageTokenDetectors: [...(input.nativeAssetDetectors ?? [])] });
   const blocks = [...input.blocks].filter((b) => b.html).sort((a, b) => a.slotIndex - b.slotIndex);
   if (!blocks.length && !input.suppressNative) return { text: clean, changed: clean !== input.content, orphanSlotIndices: [] };
-  const split = splitWithoutMarkups(input.messageKey, clean, markups.map((m) => m.sourceMarkup));
+  const split = splitWithoutMarkups(input.messageKey, clean, markups.map((m) => m.sourceMarkup), input.endSlotIndex !== undefined);
   const nl = clean.includes("\r\n") ? "\r\n" : "\n";
   const sep = `${nl}${nl}`;
+  const needsEndBreak = !!clean.trim() && !clean.endsWith(sep);
   type Edit = { start: number; end: number; value: string; order: number };
   const edits: Edit[] = [];
   if (input.suppressNative)
@@ -158,19 +174,21 @@ export function bakeMessage(input: BakeInput): BakeResult {
   const orphanSlotIndices: number[] = [];
   for (const b of blocks) {
     const offset = split.insertionOffsets[b.slotIndex];
-    if (offset === undefined || b.slotIndex < 0) {
+    const invalidEndSlot = split.slots[b.slotIndex]?.atEnd && b.slotIndex !== input.endSlotIndex;
+    if (offset === undefined || b.slotIndex < 0 || invalidEndSlot) {
       orphan.push(b.html);
       orphanSlotIndices.push(b.slotIndex);
       continue;
     }
+    const html = offset === clean.length && needsEndBreak ? markAddedEndBreak(b.html) : b.html;
     const g = groups.get(offset) ?? [];
-    g.push(b.html);
+    g.push(html);
     groups.set(offset, g);
   }
   const inserts: Edit[] = [...groups.entries()].map(([offset, html]) => ({
     start: offset,
     end: offset,
-    value: (offset === clean.length && clean.trim() && !clean.endsWith(sep) ? sep : "") + html.join(sep) + (offset < clean.length ? sep : ""),
+    value: (offset === clean.length && needsEndBreak ? sep : "") + html.join(sep) + (offset < clean.length ? sep : ""),
     order: 1,
   }));
   // Right to left; at the same position the wrap (range) is applied first, then the insert goes before it.

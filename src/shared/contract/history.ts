@@ -79,6 +79,7 @@ export interface HistoryRevision {
   parentRevisionId: string;
   status: HistoryRevisionStatus;
   requestedCount?: number;
+  endSlotIndex?: number;
   error?: string;
   createdAt: number;
   slotsById: Record<string, HistoryRevisionSlot>;
@@ -118,7 +119,7 @@ export const COUNT_POLICY_FIELDS = ["mode", "min", "max", "values"] as const;
 export const COUNT_POLICY_VALUES_FIELDS = ["fixed", "min", "max"] as const;
 export const ASSET_HINT_FIELDS = ["sourceMarkup", "sourceOffset"] as const;
 export const HISTORY_REVISION_FIELDS = [
-  "revisionId", "parentRevisionId", "status", "requestedCount", "error", "createdAt", "slotsById", "deletedSlotIndices",
+  "revisionId", "parentRevisionId", "status", "requestedCount", "endSlotIndex", "error", "createdAt", "slotsById", "deletedSlotIndices",
 ] as const;
 export const HISTORY_REVISION_SLOT_FIELDS = ["entryIds", "defaultEntryId"] as const;
 
@@ -553,6 +554,20 @@ export function listHistoryTreeIssues(value: unknown): HistoryIssue[] {
         out.push(issue("chat-revision-workflow", rp));
       }
       const revSlots = asRecord(rev.slotsById);
+      const endSlotIndex = rev.endSlotIndex;
+      if (
+        endSlotIndex !== undefined &&
+        (v.mode !== "illustration" ||
+          !Number.isSafeInteger(endSlotIndex) ||
+          !Object.keys(revSlots ?? {}).some((slotId) => validSlots.get(slotId)?.slotIndex === endSlotIndex))
+      ) {
+        out.push({
+          code: "revision-slots",
+          path: `${rp}.endSlotIndex`,
+          message: "The end-of-message slot must match one of this revision's image slots.",
+          messageKo: "본문 끝 슬롯은 이 회차의 이미지 위치여야 합니다.",
+        });
+      }
       const deleted = rev.deletedSlotIndices;
       const deletedOk =
         Array.isArray(deleted) &&
@@ -751,6 +766,7 @@ export type HistoryCommand =
       revisionId: string;
       status: HistoryRevisionStatus;
       requestedCount?: number;
+      endSlotIndex?: number;
       error?: string;
     }
   | { type: "set-active-revision"; messageKey: string; revisionId: string }
@@ -787,6 +803,7 @@ function removeEntry(tree: HistoryTree, entryId: string): void {
         slot.entryIds = slot.entryIds.filter((id) => id !== entryId);
         if (!slot.entryIds.length) {
           delete r.slotsById[entry.slotId];
+          if (r.endSlotIndex === tree.slotsById[entry.slotId]?.slotIndex) delete r.endSlotIndex;
           continue;
         }
         if (!slot.entryIds.includes(slot.defaultEntryId)) slot.defaultEntryId = slot.entryIds.at(-1) as string;
@@ -959,6 +976,7 @@ function reduceInPlace(tree: HistoryTree, c: HistoryCommand): void {
     case "set-revision-outcome": {
       const r = findRevision(tree, str(c.messageKey), str(c.revisionId));
       r.status = c.status;
+      if (c.endSlotIndex !== undefined) r.endSlotIndex = c.endSlotIndex;
       if (c.requestedCount === undefined) delete r.requestedCount;
       else r.requestedCount = c.requestedCount;
       if (c.error === undefined) delete r.error;
@@ -991,6 +1009,7 @@ function reduceInPlace(tree: HistoryTree, c: HistoryCommand): void {
       );
       if (!slot) fail("The slot to delete was not found.", "삭제할 슬롯을 찾을 수 없습니다.");
       delete revision.slotsById[slot.slotId];
+      if (revision.endSlotIndex === slot.slotIndex) delete revision.endSlotIndex;
       revision.deletedSlotIndices = [...(revision.deletedSlotIndices ?? []), c.slotIndex].sort((a, b) => a - b);
       cleanupHistoryTree(tree);
       break;
@@ -1118,6 +1137,7 @@ export function commitRevision(tree: HistoryTree, input: CommitRevisionInput): H
     revisionId: existing.revisionId,
     status: input.revision.status,
     ...(input.revision.requestedCount !== undefined ? { requestedCount: input.revision.requestedCount } : {}),
+    ...(input.revision.endSlotIndex !== undefined ? { endSlotIndex: input.revision.endSlotIndex } : {}),
     ...(input.revision.error !== undefined ? { error: input.revision.error } : {}),
   });
   for (const s of input.slots) {
@@ -1380,6 +1400,7 @@ export function projectStoreToTree(
         parentRevisionId: g.parentId ?? "",
         status: message.kind === "illustration" && g.error ? "error" : "complete",
         requestedCount: count.min,
+        ...(typeof g.endSlotIndex === "number" ? { endSlotIndex: g.endSlotIndex } : {}),
         ...(message.kind === "illustration" ? { error: g.error ?? "" } : {}),
         createdAt: index + 1,
         ...(g.deletedSlotIndices?.length ? { deletedSlotIndices: [...g.deletedSlotIndices] } : {}),
@@ -1475,6 +1496,7 @@ export function foldTreeIntoStore(store: ChatStore, tree: HistoryTree | null): C
           targetCount,
           slots,
           ...(deleted.length ? { deletedSlotIndices: deleted } : {}),
+          ...(typeof rev.endSlotIndex === "number" && Object.hasOwn(slots, String(rev.endSlotIndex)) ? { endSlotIndex: rev.endSlotIndex } : {}),
           ...(prev?.continuity ? { continuity: structuredClone(prev.continuity) } : {}),
           ...(prev?.stateCommitRevision !== undefined ? { stateCommitRevision: prev.stateCommitRevision } : {}),
           ...(prev?.stateCommitSkipped ? { stateCommitSkipped: true } : {}),

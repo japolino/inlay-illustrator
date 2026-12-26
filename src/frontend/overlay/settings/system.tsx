@@ -267,12 +267,29 @@ function ChatImageSettings({ settings, developerMode }: { settings: ChatImageGen
   const policy = settings.countPolicy;
   const values = policy.values ?? { fixed: policy.max, min: policy.min, max: policy.max };
   const total = settings.splitAnalysis.totalCount;
+  const chatMode = settings.autoGenerationEnabled && settings.illustrationSource === "chat";
+  const generationMode = chatMode ? "chat" : settings.autoGenerationEnabled ? "auto" : "manual";
   return (
     <section class="grid min-w-0 content-start gap-2.5" data-chat-image-settings="">
       <h2 class="flex h-9.5 items-center px-0.5 text-xs font-extrabold">{S.chatImages}</h2>
       <div class="grid min-w-0 content-start gap-4 rounded-lg bg-card p-4">
         <SystemRow title={S.autoGeneration.title} description={S.autoGeneration.description} first>
-          <Switch aria-label={S.autoGeneration.title} checked={settings.autoGenerationEnabled} onCheckedChange={(checked) => void save({ ...settings, autoGenerationEnabled: checked })} />
+          <Segmented
+            label={S.autoGeneration.title}
+            value={generationMode}
+            options={[
+              { value: "chat", label: S.generationModes.chat },
+              { value: "auto", label: S.generationModes.auto },
+              { value: "manual", label: S.generationModes.manual },
+            ]}
+            onChange={(mode) =>
+              void save({
+                ...settings,
+                autoGenerationEnabled: mode !== "manual",
+                illustrationSource: mode === "chat" ? "chat" : "separate",
+              })
+            }
+          />
         </SystemRow>
         <SystemRow title={S.countMode.title} description={S.countMode.description}>
           <Segmented label={S.countMode.title} value={policy.mode} options={[{ value: "fixed", label: S.countModes.fixed }, { value: "range", label: S.countModes.range }]}
@@ -289,11 +306,13 @@ function ChatImageSettings({ settings, developerMode }: { settings: ChatImageGen
             </>
           )}
         </SystemRow>
-        <SystemRow title={S.analysisMode.title} description={S.analysisMode.description}>
-          <Segmented label={S.analysisMode.title} value={settings.analysisMode} options={[{ value: "single", label: S.analysisModes.single }, { value: "split", label: S.analysisModes.split }]}
-            onChange={(mode) => void save(setAnalysisMode(settings, mode, limit))} />
-        </SystemRow>
-        {settings.analysisMode === "split" && total !== null ? (
+        {!chatMode ? (
+          <SystemRow title={S.analysisMode.title} description={S.analysisMode.description}>
+            <Segmented label={S.analysisMode.title} value={settings.analysisMode} options={[{ value: "single", label: S.analysisModes.single }, { value: "split", label: S.analysisModes.split }]}
+              onChange={(mode) => void save(setAnalysisMode(settings, mode, limit))} />
+          </SystemRow>
+        ) : null}
+        {!chatMode && settings.analysisMode === "split" && total !== null ? (
           <SystemRow title={S.splitTotal}>
             <Stepper value={total} label={S.splitTotal} format={String} min={1} max={SPLIT_ANALYSIS_MAX_TOTAL} decreaseLabel={`${S.splitTotal} −`} increaseLabel={`${S.splitTotal} +`}
               onChange={(value) => void save(setSplitTotal(settings, value, limit))} />

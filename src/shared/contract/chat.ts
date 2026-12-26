@@ -276,6 +276,7 @@ export interface ChatStoreGeneration {
   targetCount: number;
   slots: Record<string, ChatStoreImage[]>;
   deletedSlotIndices?: number[];
+  endSlotIndex?: number;
   continuity?: VisualContinuityCheckpoint;
   /** AM 0.9.89 `gIe`: actor-state revision written when this generation committed its state. */
   stateCommitRevision?: number;
@@ -518,7 +519,7 @@ export function normalizeContinuityCheckpoint(value: unknown): VisualContinuityC
 /* --- store validators --- */
 
 const IMAGE_FIELDS = ["assetName", "savedPath", "extension", "kind", "width", "height"];
-const GENERATION_FIELDS = ["id", "parentId", "targetCount", "slots", "deletedSlotIndices", "continuity", "stateCommitRevision", "stateCommitSkipped", "error"];
+const GENERATION_FIELDS = ["id", "parentId", "targetCount", "slots", "deletedSlotIndices", "endSlotIndex", "continuity", "stateCommitRevision", "stateCommitSkipped", "error"];
 const MESSAGE_FIELDS = ["kind", "sources", "requestedCount", "generations"];
 
 function storeIssue(out: ChatStoreIssue[], code: string, path: string, message: string): null {
@@ -608,6 +609,9 @@ function normalizeStoreGeneration(value: unknown, path: string, out: ChatStoreIs
       `${path}.deletedSlotIndices`,
       "deletedSlotIndices must be strictly ascending, below targetCount and not live slots.",
     );
+  const endSlotIndex = t.endSlotIndex;
+  if (endSlotIndex !== undefined && (!Number.isSafeInteger(endSlotIndex) || !has(slots, String(endSlotIndex))))
+    return storeIssue(out, "end-slot-index", `${path}.endSlotIndex`, "endSlotIndex must be an integer key in slots.");
   const hasContinuity = has(t, "continuity");
   const continuity = hasContinuity ? normalizeContinuityCheckpoint(t.continuity) : undefined;
   if (hasContinuity && !continuity) return storeIssue(out, "continuity", `${path}.continuity`, "Invalid continuity checkpoint.");
@@ -619,6 +623,7 @@ function normalizeStoreGeneration(value: unknown, path: string, out: ChatStoreIs
     targetCount: target,
     slots,
     ...(Array.isArray(deleted) && deleted.length ? { deletedSlotIndices: [...(deleted as number[])] } : {}),
+    ...(typeof endSlotIndex === "number" ? { endSlotIndex } : {}),
     ...(continuity ? { continuity } : {}),
     ...(stateCommitRevision !== undefined ? { stateCommitRevision } : {}),
     ...(t.stateCommitSkipped === true ? { stateCommitSkipped: true } : {}),
@@ -654,6 +659,8 @@ function normalizeStoreMessage(value: unknown, path: string, out: ChatStoreIssue
     if (parentId && !ids.has(parentId)) return storeIssue(out, "generation-parent", `${gp}.parentId`, "parentId must point to an earlier generation.");
     generations.push({ ...rest, ...(parentId ? { parentId } : {}) });
     ids.add(g.id);
+    if (kind === "inline" && g.endSlotIndex !== undefined)
+      return storeIssue(out, "inline-end-slot", `${gp}.endSlotIndex`, "Inline messages cannot use an end-of-message slot.");
     if (kind === "inline" && g.deletedSlotIndices?.length)
       return storeIssue(out, "inline-deleted-slots", `${gp}.deletedSlotIndices`, "Inline messages cannot delete slots.");
   }
@@ -814,6 +821,7 @@ export interface IllustrationPlanSlot {
   index: number;
   beforeText: string;
   afterText: string;
+  atEnd?: boolean;
 }
 /** `F1t`: the selected entry of one slot. */
 export interface IllustrationPlanEntry {
@@ -842,6 +850,7 @@ export interface IllustrationPlanAssetHint {
 export interface IllustrationPlanRevision {
   revisionId: string;
   deletedSlotIndices?: number[];
+  endSlotIndex?: number;
   parentRevisionId: string;
   requestedCount: number;
   status: HistoryRevisionStatus;
@@ -979,6 +988,7 @@ export function plansFromHistoryTree(
       const revisions: IllustrationPlanRevision[] = m.revisions.map((r) => ({
         revisionId: r.revisionId,
         ...(r.deletedSlotIndices?.length ? { deletedSlotIndices: [...r.deletedSlotIndices] } : {}),
+        ...(typeof r.endSlotIndex === "number" ? { endSlotIndex: r.endSlotIndex } : {}),
         parentRevisionId: r.parentRevisionId,
         requestedCount: r.requestedCount ?? m.workflow.requestedCount,
         status: r.status,
@@ -1027,6 +1037,7 @@ function planFingerprint(p: Pick<IllustrationPlan, "activeRevisionId" | "revisio
         r.status,
         r.requestedCount,
         r.deletedSlotIndices?.join(",") ?? "",
+        r.endSlotIndex ?? "",
         r.error,
         r.entries
           .map((e) => [e.slotId, e.entryId, e.assetName, e.savedPath ?? "", e.extension ?? "", e.generationOrigin ?? "", e.parentEntryId ?? ""].join(":"))

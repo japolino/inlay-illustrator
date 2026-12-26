@@ -350,7 +350,9 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     runtime.setFlags({ chatActive: !!chatId, chatId, overlayOpen: isOverlayOpen() });
     const bubbles = chatId ? listBubbles() : [];
     const now = Date.now();
-    const unknown = bubbles.map((b) => b.messageId).filter((id) => !states.has(id) && !inflight.has(id));
+    // A live assistant can be a staged, empty message. Ask for its saved
+    // controls after the stream; its previews already have a target.
+    const unknown = bubbles.filter((b) => !isStreamingBubble(b.element)).map((b) => b.messageId).filter((id) => !states.has(id) && !inflight.has(id));
     const missing = unknown.filter((id) => (retryAt.get(id) ?? 0) <= now);
     if (missing.length) void fetchStates(missing);
     const nextRetry = Math.min(...unknown.map((id) => retryAt.get(id) ?? Infinity));
@@ -362,18 +364,38 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     const jobs = app.state.generationJobs;
     for (const [key, at] of pendingFooter) if (now - at > pendingTimeoutMs) pendingFooter.delete(key);
     const settlingJobs = Object.fromEntries(settling);
+    const previewsByTarget = new Map<string, GenerationJobSnapshot>();
+    for (const j of [...settling.values(), ...Object.values(jobs)]) {
+      if (j.chatId !== chatId || j.attemptKind !== "automatic" || j.status !== "running" ||
+          !j.previews?.some(p => p.imageId) || app.isFinishedJob(j.jobId) && !settling.has(j.jobId)) continue;
+      previewsByTarget.set(messageIdOfHistoryKey(j.messageKey), j);
+    }
+    const streamingCount = bubbles.filter(b => isStreamingBubble(b.element)).length;
     const previewRows: Parameters<typeof previews.sync>[0] = [];
     const liveFooters = new Set<string>();
     const liveFrames = new Set<Element>();
     for (const { messageId, element } of bubbles) {
       const state = states.get(messageId) ?? null;
       const blocks = blocksByBubble.get(element) ?? [];
-      if (state && state.eligible && !isStreamingBubble(element)) {
-        const job = jobForMessage(jobs, state) ?? jobForMessage(settlingJobs, state);
-        const swipe = hostSwipes.get(messageId);
-        if (job?.previews?.length && (swipe === undefined || swipe === state.swipeIndex)) {
-          previewRows.push({ bubble: element, job, blocks });
+      const streaming = isStreamingBubble(element);
+      const swipe = hostSwipes.get(messageId);
+      let job: GenerationJobSnapshot | undefined;
+      if (streaming || !state?.eligible) {
+        job = previewsByTarget.get(messageId);
+        // Some hosts only provide a target id at completion. A pending turn
+        // may follow exactly one streaming bubble in the same chat.
+        if (!job && streaming && streamingCount === 1) {
+          const pending = [...previewsByTarget.values()].filter(j => j.messageKey.startsWith("stream:"));
+          if (pending.length === 1) job = pending[0];
         }
+        if (!streaming && (element.getAttribute("data-part") === "user" ||
+            swipe !== undefined && job && !job.messageKey.endsWith("@" + swipe))) job = undefined;
+      } else if (swipe === undefined || swipe === state.swipeIndex) {
+        job = jobForMessage(jobs, state);
+        if (!job?.previews?.length) job = jobForMessage(settlingJobs, state);
+      }
+      if (job?.previews?.length) previewRows.push({ bubble: element, job, blocks });
+      if (state?.eligible && !streaming) {
         liveFooters.add(messageId);
         renderFooter(messageId, element, state, jobs);
       }
@@ -656,7 +678,7 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     }
     if (payload.chatId === chatId) {
       const id = messageIdOfHistoryKey(payload.messageKey);
-      void fetchStates(states.has(id) ? [id] : [...states.keys()]);
+      if (!id.startsWith("stream:")) void fetchStates([id]);
     }
     schedule();
   }));
@@ -715,11 +737,18 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
     }
   };
   onHost("CHAT_SWITCHED", () => schedule(0));
+  onHost("GENERATION_STARTED", () => {
+    for (const [id, job] of settling) if (id.startsWith("stream:") && job.chatId === chatId) clearSettling(id);
+    schedule(0);
+  });
   for (const name of ["MESSAGE_SWIPED", "MESSAGE_EDITED", "MESSAGE_DELETED", "SWIPE_EDITED", "CHARACTER_MESSAGE_RENDERED"]) {
     onHost(name, (payload) => {
       const id = payloadMessageId(payload);
       const swipe = (payload as { message?: { swipe_id?: unknown } } | null)?.message?.swipe_id;
       if (id && typeof swipe === "number") hostSwipes.set(id, swipe);
+      if (id && (name === "MESSAGE_SWIPED" || name === "MESSAGE_DELETED")) {
+        for (const [key, job] of settling) if (messageIdOfHistoryKey(job.messageKey) === id) clearSettling(key);
+      }
       if (id && states.has(id)) void fetchStates([id]);
       else schedule();
     });
@@ -735,6 +764,12 @@ export function createChatSide(ctx: SpindleFrontendContext, app: AppController, 
   const ObserverCtor = (win as unknown as { MutationObserver?: typeof MutationObserver }).MutationObserver;
   if (ObserverCtor) {
     const observer = new ObserverCtor((mutations) => {
+      // Host markdown can replace the whole response every token. Reattach
+      // before the next paint instead of showing 60 ms of collapsed content.
+      if (previews.detached()) {
+        reconcile();
+        return;
+      }
       for (const mutation of mutations) {
         const target = mutation.target as Element;
         const own = typeof target.closest === "function" ? target.closest(`[${WRAPPER_ATTR}]`) : null;

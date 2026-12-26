@@ -236,7 +236,12 @@ export const coreHandlers: HandlerGroup = {
     ctx.log.clear();
     return { ok: true };
   },
-  "chatImageGeneration.set": (params, ctx) => ctx.storage.saveChatImageGenerationSettings(params.settings),
+  async "chatImageGeneration.set"(params, ctx) {
+    const saved = await ctx.storage.saveChatImageGenerationSettings(params.settings);
+    const pipeline = (ctx.modules as { pipeline?: { syncDisplayRegex?: () => Promise<void> } }).pipeline;
+    void pipeline?.syncDisplayRegex?.().catch(() => undefined);
+    return saved;
+  },
   async "uiState.set"(params, ctx) {
     await ctx.storage.saveUiState(params.uiState);
     return { ok: true };

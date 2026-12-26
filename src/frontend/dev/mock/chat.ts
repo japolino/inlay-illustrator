@@ -353,6 +353,8 @@ function snapshot(chat: MockChatData, message: MockChatMessage, attemptKind: Att
 }
 
 const PHASE_LABEL: Record<GenerationPhase, string> = {
+  "waiting-chat": "Waiting for reply",
+  "streaming-preview": "Pre-generating",
   planned: "Analysis waiting",
   "analyzing-preset": "Analyzer analyzing",
   "analyzing-modifiers": "Modifier correcting",

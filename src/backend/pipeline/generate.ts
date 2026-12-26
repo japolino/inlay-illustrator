@@ -69,7 +69,7 @@ import {
   type ContinuityState,
 } from "../../engine/continuity/index.js";
 import { buildCharxAssetRegexDetectors, detectImageTokens, detectNativeAssetMarkups, type NativeAssetDetector } from "../../engine/text/index.js";
-import type { ImageProviderId } from "../../engine/index.js";
+import type { ImageProviderId, StreamingImageBatchLike } from "../../engine/index.js";
 import { readLayout, type SceneLayout } from "../../shared/scene-layout.js";
 import type { BackendServices, ChatInfo, PersonaInfo, ResolvedImageTarget } from "../services/types.js";
 import type { BackendModules } from "../rpc/types.js";
@@ -97,6 +97,7 @@ export interface ParagraphSlot {
   index: number;
   beforeText: string;
   afterText: string;
+  atEnd?: boolean;
 }
 
 /** AI prompt edit / single-slot revision (AM `Fr` 173977 `pe`, E1t `revision*` fields). */
@@ -176,6 +177,23 @@ export interface GenerateMessageRequest {
   deletedSlotIndices: number[];
   splitAnalysis?: Rec;
   revision?: RevisionInput;
+  /** AM 0.9.94: pre-analyzed V5 payload from simultaneous chat generation (skips separate analyzer LLM call). */
+  chatAnalysis?: { raw: unknown; snapshot: unknown };
+  /** AM 0.9.94: streaming pre-generation batch handed to the engine executor (`qft_932` / `HG`). */
+  streamingImages?: {
+    batch: StreamingImageBatchLike;
+    preview: boolean;
+    collectResults: boolean;
+    scopeKey?: string;
+    preparation?: {
+      prepareCharacters?: (input: Rec) => Promise<unknown>;
+      prepareOutfits?: (input: Rec) => Promise<unknown>;
+    };
+  };
+  /** Pre-built charx asset regex detectors (reused from chat analysis settlement when available). */
+  nativeAssetDetectors?: readonly NativeAssetDetector[];
+  /** Invoked whenever an image is persisted to History (used to avoid deleting committed pre-generated images). */
+  onImageCommitted?: (imageId: string) => void;
   jobId: string;
   activityLabel: string;
   config: InlayConfig;
@@ -367,7 +385,7 @@ export async function speakingCharacterId(services: BackendServices, chat: ChatI
   return chat.characterId || members[0] || "";
 }
 
-function mergeCharacterPrompts(primary: Rec, others: Rec[]): Rec {
+export function mergeCharacterPrompts(primary: Rec, others: Rec[]): Rec {
   const out = { ...primary };
   for (const other of others)
     for (const [k, v] of Object.entries(other)) {
@@ -377,7 +395,7 @@ function mergeCharacterPrompts(primary: Rec, others: Rec[]): Rec {
   return out;
 }
 
-function personaRecord(p: PersonaInfo): PersonaRecord {
+export function personaRecord(p: PersonaInfo): PersonaRecord {
   return { key: p.personaId, id: p.personaId, name: p.name, ...(p.avatarImageId ? { imageAsset: { key: p.avatarImageId, name: p.name, sourceType: "persona" } } : {}) };
 }
 
@@ -513,7 +531,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     const runtime = decorate(auto ? (auto.store.getCurrentSnapshot() as Rec) : (buildRuntimeConfig(config, primaryDoc, { resolvedImageModel: imageTarget.model }) as unknown as Rec));
     const getConfig = () => (auto ? decorate(auto.store.getCurrentSnapshot() as Rec) : runtime) as unknown as AssetMaidConfig;
     const amConfig = runtime as unknown as AssetMaidConfig;
-    const analysisConfig: unknown = req.analysisConfig ?? await directBeats(services, req, runtime);
+    const analysisConfig: unknown = req.analysisConfig ?? (req.chatAnalysis ? runtime : await directBeats(services, req, runtime));
     const sourceId = primaryId;
     const ne = resolveSourceGenerationSettings(amConfig, sourceId);
     const fixedRating = resolveSourceFixedRating(amConfig, sourceId);
@@ -539,7 +557,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     const hr: ContinuityState = rebuildContinuityAtMessage(store, chatKey, liveIds, req.historyId);
 
     // Image tokens + asset hints (AM 169527-169530).
-    const detectors = nativeDetectorsFor(primaryId, character.name, primaryDoc, memberIds);
+    const detectors = req.nativeAssetDetectors ? [...req.nativeAssetDetectors] : nativeDetectorsFor(primaryId, character.name, primaryDoc, memberIds);
     const tokens = detectImageTokens(req.clean, { customImageTokenDetectors: detectors });
     const markups = detectNativeAssetMarkups(req.clean, { customImageTokenDetectors: detectors });
     const assetHints = assetHintsFrom(tokens, markups);
@@ -593,8 +611,11 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
       ...(req.revision ? { revisionDirection: req.revision.direction, revisionPromptChannels: req.revision.currentPrompt as never, revisionEvidenceKey: req.revision.evidenceKey } : {}),
     });
     assembled.context.freeCharacterGenerationEnabled = freeCharacters;
-    // Inlay outfit layer: registered outfit parts for the analyzer request and the image-prompt repair.
-    const outfitIndex = config.runtime.outfitAwarenessDisabled ? undefined : createRunOutfitIndex(assembled.context);
+    if (req.chatAnalysis) assembled.context.rosterSelectionEnabled = false;
+    // A simultaneous reply already chose its clothing when it wrote the slot.
+    // Repairing it only on commit changes the preview's request key and pays for a second render.
+    // Keep this pass on the separate analyzer, including its outfit reuse and proposal handling.
+    const outfitIndex = req.chatAnalysis || config.runtime.outfitAwarenessDisabled ? undefined : createRunOutfitIndex(assembled.context);
     // Inlay form layer: the analyzer may report a lasting body change; its reply then stops this run for a restart.
     const runAbort = new AbortController();
     const forwardAbort = () => runAbort.abort(req.signal.reason);
@@ -643,8 +664,9 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
 
     const comfyTimeout = Number(rec(runtime.runtime).comfyuiCompletionTimeoutMs) || 600000;
 
-    // Free outfit generation (AM 0.9.90 Vxt @173621-173638): per actor (V5; the V4.5 route-plan hooks are gone).
+    // Free outfit generation (AM 0.9.90 Vxt @173621-173638, 0.9.94 streaming support): per actor (V5).
     const creationMode = auto?.imagesAvailable ? resolveOutfitCreationMode(amConfig) : "tags-only";
+    const streamingMeta = req.streamingImages ? { batch: req.streamingImages.batch, preview: req.streamingImages.preview } : undefined;
     const prepareOutfits = auto
       ? async ({ actors, signal }: { actors: unknown[]; signal?: AbortSignal }) => {
           const requested = outfitIndex
@@ -658,6 +680,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
             sourceId,
             signal,
             creationMode,
+            ...(streamingMeta ? { streaming: streamingMeta } : {}),
             onOutfitAllocated: (o: Rec) => {
               if (!deps.replayOutfits) return;
               const map = deps.replayOutfits.get(replayKey) ?? new Map<string, unknown>();
@@ -670,12 +693,15 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
           return prepared;
         }
       : undefined;
-    // Free character generation (AM 0.9.90 Vxt @173614-173620): generated forms join the live config (`De`).
-    // AM keys the allocations and the save attempts by the request object (`requestOwner`); here that is `req`.
-    // 0.9.90 no longer sends known identities.
+    // Free character generation (AM 0.9.90 Vxt @173614-173620, 0.9.94 streaming support): generated forms join the live config (`De`).
     const prepareCharacters = freeCharacters
       ? async (input: Rec) => {
-          const prepared = await auto!.autoCharacter.prepare({ ...input, sourceId, owner: req });
+          const prepared = await auto!.autoCharacter.prepare({
+            ...input,
+            sourceId,
+            owner: req,
+            ...(streamingMeta ? { streaming: streamingMeta } : {}),
+          });
           generatedForms = Object.fromEntries(prepared.flatMap((p) => (p.forms ? [[p.identityKey, p.forms]] : [])));
           return prepared;
         }
@@ -697,6 +723,8 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
         });
         if (planned.length) req.onPreviews?.(planned);
       },
+      ...(req.chatAnalysis ? { chatAnalysis: req.chatAnalysis } : {}),
+      ...(req.streamingImages ? { streamingImages: req.streamingImages } : {}),
       automaticRetryManaged: true,
       imageRetryCount: config.runtime.generationAutoRetryCount,
       generationType: generationTypeFor(origin, !req.automatic, !!req.revision),
@@ -858,6 +886,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
           ...(analysis ? { analysis } : {}),
         });
         entries.push(entry);
+        req.onImageCommitted?.(imageId);
         req.onPreviews?.([preview(slot, width, height, imageId)]);
       },
       ...(skipSlotIndexes.length ? { resume: { handledSlots: skipSlotIndexes, blockedSlots: req.deletedSlotIndices } } : {}),
@@ -911,6 +940,7 @@ async function generateOnce(deps: GeneratorDeps, req: GenerateMessageRequest, fo
     const runEngine = (engineInput: typeof input) =>
       engine.run(engineInput as never, {
         engineProvider,
+        ...(req.streamingImages?.scopeKey ? { scopeKey: req.streamingImages.scopeKey } : {}),
         purpose: req.revision ? "regenerate" : "chat",
         connectionId: imageTarget.connectionId,
         model: imageTarget.model,

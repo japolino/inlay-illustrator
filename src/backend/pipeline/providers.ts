@@ -22,6 +22,7 @@ import { prependRatingTag, stripPromptTags } from "../../engine/compose/rating.j
 import type { RatingTag } from "../../engine/compose/types.js";
 import { toNovelAICharacterCaptions } from "../../engine/compose/coordinates.js";
 import { normalizeSeed, randomSeed } from "../../engine/compose/size-count-seed.js";
+import { STREAMING_REFERENCE_BLOB_SYMBOL } from "../../engine/v5/chat-analysis.js";
 import type { ImageProviderAdapter, ImageProviderId } from "../../engine/engine.js";
 import { isAbortLike, RpcFailure } from "../rpc/errors.js";
 import type { BackendServices, ImageBytes, ImageGenerateRequest, ImageGenerateResult, NovelAIImageOptions } from "../services/types.js";
@@ -76,23 +77,34 @@ export interface ProviderRunContext {
   forceRating: () => RatingTag | false;
   /** Provider progress (queue / stages) for the job snapshot. */
   onProgress?: (progress: ProgressInfo) => void;
+  /** Invoked whenever an image finishes generating (used by streaming pre-generation for previews & cleanup). */
+  onImageGenerated?: (info: { imageId: string; width: number; height: number; result: Rec }) => void;
 }
 
 const SCOPE_PREFIX = "inlay-run:";
 
 export class ProviderRunRegistry {
-  private readonly runs = new Map<string, ProviderRunContext>();
+  private readonly runs = new Map<string, ProviderRunContext[]>();
   private counter = 0;
 
-  /** Register a run; returns its id (use {@link queueScopeKey} for the orchestrator input). */
-  register(context: ProviderRunContext): string {
-    this.counter += 1;
-    const runId = `${Date.now().toString(36)}-${this.counter.toString(36)}`;
-    this.runs.set(runId, context);
+  /** Register a run; returns `{ runId, release }`. Optional `scopeKey` allows preview & settlement to share a stable `queueScopeKey`. */
+  register(context: ProviderRunContext, scopeKey?: string): string {
+    const runId = scopeKey || `${Date.now().toString(36)}-${(++this.counter).toString(36)}`;
+    const list = this.runs.get(runId) ?? [];
+    list.push(context);
+    this.runs.set(runId, list);
     return runId;
   }
-  release(runId: string): void {
-    this.runs.delete(runId);
+  release(runId: string, context?: ProviderRunContext): void {
+    const list = this.runs.get(runId);
+    if (!list) return;
+    if (!context) {
+      this.runs.delete(runId);
+      return;
+    }
+    const idx = list.lastIndexOf(context);
+    if (idx >= 0) list.splice(idx, 1);
+    if (!list.length) this.runs.delete(runId);
   }
   queueScopeKey(runId: string): string {
     return `${SCOPE_PREFIX}${runId}`;
@@ -100,7 +112,9 @@ export class ProviderRunRegistry {
   /** Context of a request (by `providerRef.queueScopeKey`). */
   resolve(request: { providerRef?: { queueScopeKey?: unknown } }): ProviderRunContext | null {
     const key = typeof request.providerRef?.queueScopeKey === "string" ? request.providerRef.queueScopeKey : "";
-    return key.startsWith(SCOPE_PREFIX) ? (this.runs.get(key.slice(SCOPE_PREFIX.length)) ?? null) : null;
+    if (!key.startsWith(SCOPE_PREFIX)) return null;
+    const list = this.runs.get(key.slice(SCOPE_PREFIX.length));
+    return list?.length ? list[list.length - 1]! : null;
   }
   get size(): number {
     return this.runs.size;
@@ -369,15 +383,24 @@ function canSendReferences(model: string, config: Rec): boolean {
     (/^nai-diffusion-4-5/u.test(model) || (supportsV5References(model) && config.v5ReferenceEnabled === true));
 }
 
+async function blobToImageBytes(blob: Blob, fallbackMime = "image/png"): Promise<ImageBytes> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return { data: bytesToBase64(bytes), mimeType: blob.type || fallbackMime };
+}
+
 async function prepareReferences(services: BackendServices, refs: unknown[], signal?: AbortSignal, v5 = false) {
   const references: NonNullable<NovelAIImageOptions["characterReferences"]> = [];
   const failures: Array<{ asset: string; error: string }> = [];
   for (const raw of refs) {
     const r = rec(raw);
+    const streamingBlob = (raw as Record<symbol, unknown> | null | undefined)?.[STREAMING_REFERENCE_BLOB_SYMBOL];
     // The engine keeps the crop next to the asset (AM `Cq` 167886); the bytes service reads it from the asset ref.
     const asset = withCrop(r);
     try {
-      const prepared = toImageBytes(r.image) ?? (await services.imageBytes.getAsset(asset as unknown as AssetRef, { signal }));
+      const prepared =
+        streamingBlob instanceof Blob
+          ? await blobToImageBytes(streamingBlob)
+          : (toImageBytes(r.image) ?? (await services.imageBytes.getAsset(asset as unknown as AssetRef, { signal })));
       const type = str(r.type);
       references.push({
         ...prepared,
@@ -419,7 +442,7 @@ export function createNovelAIAdapter(services: BackendServices, registry: Provid
       onEvent?.({ type: "stage", provider: "novelai", requestId: "", stage: "generating" });
       const result = await generateImage(services, onInfill(build.request, ctx.infill), { signal, onProgress: (p) => emitProgress("novelai", onEvent, ctx, p) });
       onEvent?.({ type: "stage", provider: "novelai", requestId: "", stage: "completed" });
-      return engineResult("novelai", result, {
+      const out = engineResult("novelai", result, {
         effectivePrompt: build.effectivePrompt,
         finalizedPrompt: build.finalizedPrompt,
         providerMetadata: {
@@ -428,6 +451,8 @@ export function createNovelAIAdapter(services: BackendServices, registry: Provid
           requestBody: build.body,
         },
       });
+      if (result.imageId) ctx.onImageGenerated?.({ imageId: result.imageId, width: result.width, height: result.height, result: out });
+      return out;
     },
   };
 }
@@ -470,7 +495,9 @@ export function createComfyAdapter(services: BackendServices, registry: Provider
         ? readSceneReference({ connectionId: ctx.connectionId, workflowId: ctx.comfyuiWorkflowId ?? "",
             role: outfit ? "outfit" : "character", asset: rec(outfit ? request.outfitReference : request.characterReference).inlayAsset })
         : undefined;
-      return engineResult("comfy-ui", result, ref ? { providerMetadata: { sceneReference: ref } } : {});
+      const out = engineResult("comfy-ui", result, ref ? { providerMetadata: { sceneReference: ref } } : {});
+      if (result.imageId) ctx.onImageGenerated?.({ imageId: result.imageId, width: result.width, height: result.height, result: out });
+      return out;
     },
   };
 }
@@ -486,7 +513,13 @@ export function createImageProviderAdapters(services: BackendServices, registry:
 export function createComfyReferencePreparer(services: BackendServices) {
   return {
     async prepare(reference: Record<string, unknown>, options: { signal?: AbortSignal } = {}) {
+      const streamingBlob = (reference as Record<symbol, unknown>)[STREAMING_REFERENCE_BLOB_SYMBOL];
       const asset = withCrop(reference);
+      if (streamingBlob instanceof Blob) {
+        const bytes = new Uint8Array(await streamingBlob.arrayBuffer());
+        const mimeType = streamingBlob.type || "image/png";
+        return { bytes, mimeType, extension: extensionFor(mimeType), inlayAsset: asset };
+      }
       const bytes = await services.imageBytes.getAsset(asset as unknown as AssetRef, { signal: options.signal });
       return { bytes: base64ToBytes(bytes.data), mimeType: bytes.mimeType, extension: extensionFor(bytes.mimeType), inlayAsset: asset };
     },

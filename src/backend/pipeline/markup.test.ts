@@ -104,6 +104,17 @@ describe("bake", () => {
     expect(out.orphanSlotIndices).toEqual([5]);
     expect(out.text.endsWith(block(5))).toBe(true);
   });
+  test("end-of-message slot adds added-end-break and strips back cleanly (AM 0.9.94)", () => {
+    const single = "Only one paragraph in this reply.";
+    const slots = messageSlots(KEY, single, [], true);
+    expect(slots.slots.length).toBe(1);
+    expect(slots.slots[0]!.atEnd).toBe(true);
+    const baked = bakeMessage({ content: single, messageKey: KEY, blocks: [{ slotIndex: 0, html: block(0) }], suppressNative: false, endSlotIndex: 0 });
+    expect(baked.orphanSlotIndices).toEqual([]);
+    expect(baked.text).toContain('data-inlay-illustrator-added-end-break="true"');
+    expect(cleanMessageContent(baked.text)).toBe(single);
+    expect(bakeMessage({ content: baked.text, messageKey: KEY, blocks: [{ slotIndex: 0, html: block(0) }], suppressNative: false, endSlotIndex: 0 }).text).toBe(baked.text);
+  });
   test("empty selection returns the clean text", () => {
     const once = bakeMessage({ content: text, messageKey: KEY, blocks: [{ slotIndex: 0, html: block(0) }], suppressNative: false }).text;
     expect(bakeMessage({ content: once, messageKey: KEY, blocks: [], suppressNative: false }).text).toBe(text);
@@ -111,12 +122,22 @@ describe("bake", () => {
 });
 
 describe("stripForInterceptor", () => {
-  test("strips blocks and decodes carriers, keeps identity of untouched messages", () => {
+  test("strips blocks, [[AM-SLOT]] tags, and [Asset Maid V5] chat prompts, keeping identity of untouched messages", () => {
     const baked = bakeMessage({ content: "A {{img::x}}.\n\nB.", messageKey: KEY, blocks: [{ slotIndex: 0, html: block(0) }], suppressNative: true }).text;
+    const withSlot = 'First para.\n\n[[AM-SLOT]]{"illustrations":[]}[[/AM-SLOT]]\nSecond para.';
     const user = { role: "user", content: "hello" };
-    const out = stripForInterceptor([user, { role: "assistant", content: baked }, { role: "assistant", content: [{ type: "text", text: baked }] }]);
+    const injectedTurn = { role: "system", content: "[Asset Maid V5 chat instruction]\nTarget: 1" };
+    const out = stripForInterceptor([
+      injectedTurn,
+      user,
+      { role: "assistant", content: baked },
+      { role: "assistant", content: [{ type: "text", text: baked }] },
+      { role: "assistant", content: withSlot },
+    ]);
+    expect(out).toHaveLength(4);
     expect(out[0]).toBe(user);
     expect(out[1]!.content).toBe("A {{img::x}}.\n\nB.");
     expect((out[2]!.content as Array<{ text: string }>)[0]!.text).toBe("A {{img::x}}.\n\nB.");
+    expect(out[3]!.content).toBe("First para.\n\nSecond para.");
   });
 });

@@ -22,9 +22,13 @@ import {
 } from "../../shared/contract/config.js";
 
 export type CountMode = "fixed" | "range" | "split";
+export type GenerationMode = "chat" | "auto" | "manual";
 
 export const COUNT_ACTIONS = [
   "toggle-auto",
+  "select-chat",
+  "select-auto",
+  "select-manual",
   "select-fixed",
   "select-range",
   "select-split",
@@ -48,6 +52,9 @@ export interface CountLimits {
 
 export interface CountView {
   mode: CountMode;
+  generationMode: GenerationMode;
+  chatAnalysis: boolean;
+  splitSupported: boolean;
   auto: boolean;
   fixed: number;
   min: number;
@@ -70,12 +77,18 @@ function clamp(value: number, min: number, max: number): number {
 export function countView(settings: ChatImageGenerationSettings, limits: CountLimits): CountView {
   const policy = normalizeCountPolicy(settings.countPolicy, 1, limits.maximumCount);
   const values = policy.values ?? { fixed: policy.max, min: policy.min, max: policy.max };
-  const mode: CountMode = settings.analysisMode === "split" ? "split" : policy.mode;
+  const chatAnalysis = settings.autoGenerationEnabled && settings.illustrationSource === "chat";
+  const generationMode: GenerationMode = chatAnalysis ? "chat" : settings.autoGenerationEnabled ? "auto" : "manual";
+  const splitSupported = !chatAnalysis;
+  const mode: CountMode = splitSupported && settings.analysisMode === "split" ? "split" : policy.mode;
   const totalCap = SPLIT_ANALYSIS_MAX_TOTAL;
   const total = clamp(settings.splitAnalysis.totalCount ?? Math.min(limits.maximumCount, policy.max), 1, totalCap);
   const batchCap = maxSplitBatchSize(total);
   return {
     mode,
+    generationMode,
+    chatAnalysis,
+    splitSupported,
     auto: settings.autoGenerationEnabled,
     fixed: values.fixed,
     min: values.min,
@@ -122,13 +135,21 @@ export function applyCountAction(settings: ChatImageGenerationSettings, action: 
   };
   switch (action) {
     case "toggle-auto":
-      return { ...settings, autoGenerationEnabled: !settings.autoGenerationEnabled };
+      return settings.autoGenerationEnabled
+        ? { ...settings, autoGenerationEnabled: false, illustrationSource: "separate" }
+        : { ...settings, autoGenerationEnabled: true };
+    case "select-chat":
+      return view.generationMode === "chat" ? null : { ...settings, autoGenerationEnabled: true, illustrationSource: "chat" };
+    case "select-auto":
+      return view.generationMode === "auto" ? null : { ...settings, autoGenerationEnabled: true, illustrationSource: "separate" };
+    case "select-manual":
+      return view.generationMode === "manual" ? null : { ...settings, autoGenerationEnabled: false, illustrationSource: "separate" };
     case "select-fixed":
       return view.mode === "fixed" ? null : withPolicy(settings, "fixed", values, limit);
     case "select-range":
       return view.mode === "range" ? null : withPolicy(settings, "range", values, limit);
     case "select-split": {
-      if (view.mode === "split") return null;
+      if (!view.splitSupported || view.mode === "split") return null;
       const total = view.total;
       return { ...settings, analysisMode: "split", splitAnalysis: { totalCount: total, batchSize: clamp(settings.splitAnalysis.batchSize, 1, maxSplitBatchSize(total)) } };
     }

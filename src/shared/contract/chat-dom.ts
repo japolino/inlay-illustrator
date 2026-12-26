@@ -67,6 +67,8 @@ export const ILLUSTRATION_ATTR = {
   canRegenerate: "data-inlay-illustrator-can-regenerate",
   /** 0-based index of the block in the message (document order); legacy lightbox attribute. */
   imageIndex: "data-inlay-illustrator-image-index",
+  /** "true" when baking inserted a trailing blank line before an end-of-message block (AM `data-am-added-end-break`). */
+  addedEndBreak: "data-inlay-illustrator-added-end-break",
 } as const;
 export type IllustrationAttrKey = keyof typeof ILLUSTRATION_ATTR;
 
@@ -102,6 +104,8 @@ export interface IllustrationBlockInput {
   widthPercent?: number;
   /** Alt / aria text, default "Illustration <slotIndex+1>". */
   alt?: string;
+  /** True when baking prepended a blank line before an end-of-message block (stripped back out on clean). */
+  addedEndBreak?: boolean;
 }
 
 /** Parsed attributes of a baked block (frontend side). Numbers are NaN-safe (-1 / 0 when missing). */
@@ -197,6 +201,7 @@ export function renderIllustrationBlock(input: IllustrationBlockInput): string {
     attr(a.entryCount, input.entryCount) +
     attr(a.canRegenerate, input.canRegenerate ? "true" : "false") +
     attr(a.imageIndex, input.imageIndex) +
+    (input.addedEndBreak ? attr(a.addedEndBreak, "true") : "") +
     ` style="${styles.wrapper}">` +
     `<span class="${ILLUSTRATION_FRAME_CLASS}"${attr(a.slotId, input.slotId)} style="${styles.frame}">` +
     `<img class="${ILLUSTRATION_IMG_CLASS}" src="${escapeHtmlAttribute(url)}" width="${width}" height="${height}" alt="${escapeHtmlAttribute(alt)}" loading="lazy" decoding="async"` +

@@ -11,9 +11,12 @@ import { historyPosition, revisionPosition } from "./widgets.js";
 const limits = countLimits(false);
 
 describe("generation-count panel model", () => {
-  test("default view: fixed 1, auto", () => {
+  test("default view: fixed 1, simultaneous (AM 0.9.94)", () => {
     const view = countView(createDefaultChatImageGenerationSettings(), limits);
     expect(view.mode).toBe("fixed");
+    expect(view.generationMode).toBe("chat");
+    expect(view.chatAnalysis).toBe(true);
+    expect(view.splitSupported).toBe(false);
     expect(view.auto).toBe(true);
     expect(countToggleText(view)).toBe("1");
   });
@@ -37,8 +40,12 @@ describe("generation-count panel model", () => {
     expect([view.min, view.max]).toEqual([2, 3]);
     expect(s.analysisMode).toBe("single");
   });
-  test("split caps the batch at ceil(total/2)", () => {
-    let s = applyCountAction(createDefaultChatImageGenerationSettings(), "select-split", limits)!;
+  test("split caps the batch at ceil(total/2) in Auto/Manual mode and is disabled in Simultaneous mode", () => {
+    expect(applyCountAction(createDefaultChatImageGenerationSettings(), "select-split", limits)).toBeNull();
+    let s = applyCountAction(createDefaultChatImageGenerationSettings(), "select-auto", limits)!;
+    expect(countView(s, limits).generationMode).toBe("auto");
+    expect(countView(s, limits).splitSupported).toBe(true);
+    s = applyCountAction(s, "select-split", limits)!;
     expect(s.analysisMode).toBe("split");
     for (let i = 0; i < 8; i += 1) s = applyCountAction(s, "total-increment", limits) ?? s;
     expect(countView(s, limits).total).toBe(9);
@@ -48,8 +55,18 @@ describe("generation-count panel model", () => {
     expect(s.splitAnalysis).toEqual({ totalCount: 8, batchSize: 4 });
     expect(applyCountAction(s, "select-fixed", limits)!.analysisMode).toBe("single");
   });
-  test("auto toggle", () => {
-    expect(applyCountAction(createDefaultChatImageGenerationSettings(), "toggle-auto", limits)!.autoGenerationEnabled).toBe(false);
+  test("generation mode switches between Simultaneous, Auto, and Manual", () => {
+    const start = createDefaultChatImageGenerationSettings();
+    const manual = applyCountAction(start, "select-manual", limits)!;
+    expect([manual.autoGenerationEnabled, manual.illustrationSource]).toEqual([false, "separate"]);
+    expect(countView(manual, limits).generationMode).toBe("manual");
+    const auto = applyCountAction(manual, "select-auto", limits)!;
+    expect([auto.autoGenerationEnabled, auto.illustrationSource]).toEqual([true, "separate"]);
+    expect(countView(auto, limits).generationMode).toBe("auto");
+    const chat = applyCountAction(auto, "select-chat", limits)!;
+    expect([chat.autoGenerationEnabled, chat.illustrationSource]).toEqual([true, "chat"]);
+    expect(countView(chat, limits).generationMode).toBe("chat");
+    expect(applyCountAction(start, "toggle-auto", limits)!.autoGenerationEnabled).toBe(false);
   });
   test("stored webtoon / manga settings of the removed comic modes show the stored count mode", () => {
     const stored = { ...createDefaultChatImageGenerationSettings(), webtoonMode: true, comicFormat: "manga" } as never;
@@ -67,6 +84,8 @@ describe("runtime toasts", () => {
     expect(runningMessage(job())).toBe("Generating asset · 2/3");
     expect(runningMessage(job({ phase: "analyzing-preset" }))).toBe("Analyzing · 3 images");
     expect(runningMessage(job({ status: "queued", phase: "planned" }))).toBe("Analysis waiting");
+    expect(runningMessage(job({ phase: "waiting-chat", progress: { label: "Waiting for reply" } }))).toBe("Waiting for reply");
+    expect(runningMessage(job({ phase: "streaming-preview", progress: { label: "Pre-generating · 1/3", fraction: 0.4 } }))).toBe("Pre-generating · 1/3");
     expect(runningMessage(job({ attemptKind: "regenerate" }))).toBe("Regenerating asset");
     expect(runningMessage(job({ progress: { label: "x", retry: { attempt: 2, total: 5 } } }))).toBe("Generating asset · 2/3 · 2/5");
   });

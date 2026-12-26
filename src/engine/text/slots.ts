@@ -13,7 +13,7 @@ import {
   buildCharxAssetRegexDetectors as coreBuildCharxAssetRegexDetectors,
   HO as isGeneratedAssetNameCore,
   l_ as detectImageTokensCore,
-  cke as splitParagraphSlotsWithoutMarkupsCore,
+  splitParagraphSlotsWithoutMarkups as splitParagraphSlotsWithoutMarkupsCore,
 } from "../core/asset-maid-core";
 
 /** A charx / manual regex detector (`{scriptName, regex}`, built by `sH` @120727). */
@@ -34,6 +34,8 @@ export interface IllustrationSlot {
   beforeText: string;
   /** Paragraph `index + 1` (whitespace collapsed). */
   afterText: string;
+  /** True for the end-of-message slot added when `includeEnd` is enabled (AM 0.9.94 `v4t`). */
+  atEnd?: boolean;
 }
 
 export interface ParagraphSlotSplit {
@@ -49,6 +51,10 @@ export interface ParagraphSlotSplit {
 export interface SplitParagraphSlotsOptions {
   /** Maps the raw paragraph text before whitespace collapsing (default: identity). */
   paragraphText?: (text: string) => string;
+  /** Include a trailing slot after the final paragraph (`atEnd: true`, AM 0.9.94). */
+  includeEnd?: boolean;
+  /** Callback notified of each slot boundary offset in the source text (AM 0.9.94). */
+  onSlotBoundary?: (offset: number, slotIndex: number) => void;
 }
 
 /** Diagnostics attached by `buildIllustrationSlots` when no slot was found. */
@@ -127,20 +133,28 @@ export function splitParagraphSlots(
  * `splitParagraphSlots` where the paragraph text has native-suppression spans (`Wyt`) and every given markup string
  * removed (longest first). Original: `rIe` @171433.
  */
-export function splitParagraphSlotsWithoutMarkups(messageKey: string, text: string, markups: string[]): ParagraphSlotSplit {
-  return splitParagraphSlotsWithoutMarkupsCore(messageKey, text, markups);
+export function splitParagraphSlotsWithoutMarkups(
+  messageKey: string,
+  text: string,
+  markups: string[],
+  onSlotBoundary?: (offset: number, slotIndex: number) => void,
+  includeEnd = false,
+): ParagraphSlotSplit {
+  return splitParagraphSlotsWithoutMarkupsCore(messageKey, text, markups, onSlotBoundary, includeEnd);
 }
 
 /**
  * Full paragraph-slot build used by the illustration workflow (spec/pipeline.md §1.7):
  * 1. `stripAssetMaidMarkup(content, {isGeneratedAssetName: HE})`; 2. `detectNativeAssetMarkups`;
  * 3. `splitParagraphSlotsWithoutMarkups`. When no slot exists, `noSlotsDiagnostics` is set.
- * Original: `nIe` @171443.
+ * Original: `lke` (AM 0.9.94 adds `includeEnd` and `onSlotBoundary`).
  */
 export function buildIllustrationSlots(input: {
   messageKey: string;
   content: string;
   nativeAssetDetectors: NativeAssetDetector[];
+  includeEnd?: boolean;
+  onSlotBoundary?: (offset: number, slotIndex: number) => void;
 }): IllustrationSlotBuild {
   return coreBuildIllustrationSlots(input) as IllustrationSlotBuild;
 }

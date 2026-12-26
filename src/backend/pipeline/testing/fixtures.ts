@@ -1,7 +1,7 @@
 /**
  * Test fixtures for the pipeline: fake services + fake host chat, a scripted fake EnginePort, and helpers.
  */
-import type { InlayConfig } from "../../../shared/contract/index.js";
+import type { ChatImageGenerationSettings, InlayConfig } from "../../../shared/contract/index.js";
 import { createFakeServices, type FakeServices } from "../../testing/fake-services.js";
 import type { EnginePort, EngineRunContext } from "../engine-port.js";
 
@@ -16,12 +16,39 @@ export const STORY = [
 ].join("\n\n");
 
 export interface PipelineFixture extends FakeServices {
+  displayScripts: Array<Record<string, unknown>>;
   setMessages(messages: Array<{ id: string; content?: string; is_user?: boolean; swipes?: string[]; swipe_id?: number; name?: string }>): void;
   message(id: string): { content: string; swipes: string[]; swipe_id: number };
 }
 
-export function createPipelineFixture(options: { config?: unknown; messages?: Array<{ id: string; content?: string; is_user?: boolean; swipes?: string[]; swipe_id?: number }> } = {}): PipelineFixture {
-  const fx = createFakeServices({ config: options.config ?? { image: { provider: "novelai", model: "nai-diffusion-4-5-full", connectionId: "img-1" } } }) as PipelineFixture;
+export function createPipelineFixture(options: {
+  config?: unknown;
+  chatImageGeneration?: Partial<ChatImageGenerationSettings>;
+  messages?: Array<{ id: string; content?: string; is_user?: boolean; swipes?: string[]; swipe_id?: number }>;
+} = {}): PipelineFixture {
+  const fx = createFakeServices({
+    config: options.config ?? { image: { provider: "novelai", model: "nai-diffusion-4-5-full", connectionId: "img-1" } },
+    chatImageGeneration: { illustrationSource: "separate", ...options.chatImageGeneration },
+  }) as PipelineFixture;
+  const scripts: Array<Record<string, unknown>> = [];
+  fx.displayScripts = scripts;
+  Object.assign(fx.services.host, {
+    regex_scripts: {
+      async list({ offset = 0, limit = 50 } = {}) {
+        return { data: scripts.slice(offset, offset + limit), total: scripts.length };
+      },
+      async create(input: Record<string, unknown>) {
+        const saved = { ...input, id: "script-" + scripts.length, can_mutate: true };
+        scripts.push(saved);
+        return saved;
+      },
+      async update(id: string, changes: Record<string, unknown>) {
+        const found = scripts.find(s => s.id === id);
+        if (!found) throw new Error("Unknown display rule");
+        return Object.assign(found, changes);
+      },
+    },
+  });
   fx.characters.push({
     characterId: CHARACTER_ID,
     name: "Story Card",

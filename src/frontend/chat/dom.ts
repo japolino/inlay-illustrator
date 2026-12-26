@@ -35,7 +35,7 @@ export function footerTarget(bubble: Element): { target: Element; position: Inse
 }
 
 export function isStreamingBubble(bubble: Element): boolean {
-  return bubble.getAttribute("data-part") === "streaming" || !!bubble.closest('[data-part="streaming"]');
+  return !!(bubble.closest('[data-part="streaming"]') || bubble.querySelector('[data-message-streaming="true"]'));
 }
 
 export interface BakedBlock { block: Element; frame: Element; image: HTMLImageElement | null; attrs: IllustrationAttributes }

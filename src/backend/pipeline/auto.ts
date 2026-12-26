@@ -27,10 +27,22 @@ export interface AmOutfitGenerator {
 
 /** autoOutfit (`kyt`): 0.9.90 dropped the V4.5 route-plan `prepare`; only the per-actor V5 path is left. */
 export interface AutoOutfitApi {
-  prepareActors(input: { actors: unknown[]; source: unknown; sourceId: string; signal?: AbortSignal; creationMode: string; onOutfitAllocated?: (o: Rec) => void }): Promise<{ selectedOutfitIds: Record<string, string>; preparedOutfits?: Rec }>;
+  prepareActors(input: {
+    actors: unknown[];
+    source: unknown;
+    sourceId: string;
+    signal?: AbortSignal;
+    creationMode: string;
+    streaming?: { batch: unknown; preview: boolean };
+    previewConfig?: { value: unknown };
+    gptStyle?: unknown;
+    imageSelection?: unknown;
+    onOutfitAllocated?: (o: Rec) => void;
+  }): Promise<{ selectedOutfitIds: Record<string, string>; preparedOutfits?: Rec }>;
 }
 export interface AutoCharacterApi {
   prepare(input: Rec): Promise<Array<Rec & { candidateKey: string; identityKey: string; forms?: unknown }>>;
+  waitForReply?(key: string): Promise<void>;
   settle(): Promise<void>;
 }
 

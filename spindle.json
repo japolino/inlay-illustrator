@@ -9,6 +9,7 @@
   "permissions": [
     "generation",
     "interceptor",
+    "presets",
     "image_gen",
     "chat_mutation",
     "images",

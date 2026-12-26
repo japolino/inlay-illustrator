@@ -1,4 +1,4 @@
-# src/engine — Asset Maid 0.9.93.2 core (pure, deterministic, parity-tested)
+# src/engine — Asset Maid 0.9.94 core (pure, deterministic, parity-tested)
 
 The engine is a faithful port of Asset Maid's pure core: the NovelAI V5 catalog and Maid Atelier presets, the
 directing document, the V5 rule runtime, analyzer request building and response recovery, prompt composition and
@@ -10,17 +10,17 @@ the NSFW prefix (replaced by a per-source fixed rating). The port follows: there
 
 ## How the port is built (read this first)
 
-- `core/asset-maid-core.ts` is **generated**. It is a verbatim slice of the ORIGINAL AM 0.9.93.2 bundle, made by
+- `core/asset-maid-core.ts` is **generated**. It is a verbatim slice of the ORIGINAL AM 0.9.94 bundle, made by
   `core/tooling/slice.mjs` (acorn + eslint-scope) with `core/tooling/slice-config.json`. The slicer emits the full
-  top-level dependency closure of the roots in original order (2029 units), including the data literals (`Gl`, `Od`,
+  top-level dependency closure of the roots in original order (2102 units), including the data literals (`Gl`, `Od`,
   `nw`, prompt texts). Algorithms, prompt texts and data tables are byte-identical by construction.
 - **Names are the 0.9.90 names.** Upstream's minifier renames everything in each release, so a new bundle is first
-  rewritten to the names the port already uses (`0.9.93.2.n90.p120.js`); new units use `_91` or `_932` suffixes
-  when its own name was taken (`uwe_91`, `byt_91`). Units upstream did not touch keep their earlier text. The whole
+  rewritten to the names the port already uses (`0.9.94.n90.p120.js`); new units use `_91`, `_932`, or `_94` suffixes
+  when its own name was taken (`uwe_91`, `byt_91`, `s5e_94`). Units upstream did not touch keep their earlier text. The whole
   procedure for the next release is in **`core/tooling/README.md`**.
 - Only top-level identifiers listed in `renames` get readable names; the semantic names are the same as in the 0.9.89
   port wherever the concept still exists. Every other unit is exported under its **p120 name**. Every declaration has the
-  comment `// AM <p120 name> @<line>` (line in `0.9.93.2.n90.p120.js`). `core/names.json` lists every unit (`orig`,
+  comment `// AM <p120 name> @<line>` (line in `0.9.94.n90.p120.js`). `core/names.json` lists every unit (`orig`,
   `name`, `line`) and is written by the slicer.
   Beware: p120 reuses short names for different functions than 0.9.89 did (e.g. `Vi` is now isAnimaFlat, `pbt` is now
   the split detail payload) — always check `names.json` before importing a minified name.
@@ -36,7 +36,7 @@ the NSFW prefix (replaced by a per-source fixed rating). The port follows: there
   src/engine/core/tooling/slice-config.json` (acorn + eslint-scope are devDependencies; config paths are relative to
   the root). Do not edit `asset-maid-core.ts` by hand.
 - Golden fixtures are recorded from the ORIGINAL bundle through an eval harness (the formatted bundle with the boot
-  call replaced by an eval hook). The 0.9.93.2 recordings cover the analyzer, recovery, engine, contexts,
+  call replaced by an eval hook). The 0.9.94 recordings cover the analyzer, recovery, engine, contexts,
   paragraph slots, catalogs, directions and composition. The three end-to-end scenarios compare the full
   captured requests and results with the upstream bundle using simulated providers.
 
@@ -104,7 +104,7 @@ Options (injected host effects):
 
 ## Parity coverage (`bun test src/engine`)
 
-Changed fixtures use the 0.9.93.2 bundle with a seeded clock and random number generator.
+Changed fixtures use the 0.9.94 bundle with a seeded clock and random number generator.
 - core (5): raw / normalized config dumps, bundled and default-preset catalog hashes + fingerprints, compiler `-v3`.
 - engine e2e (3): `createAssetMaidEngine` against the original boot wiring (v5 novelai, v5 comfy-ui comic, and a
   config-driven run with a non-default active Atelier preset, a POV + portrait directing document and fixed rating `nsfw`).

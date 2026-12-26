@@ -10125,6 +10125,7 @@
   {
    "input": null,
    "maxDefault": {
+    "illustrationSource": "chat",
     "analysisMode": "single",
     "splitAnalysis": {
      "totalCount": null,
@@ -10143,6 +10144,7 @@
     }
    },
    "unlimited": {
+    "illustrationSource": "chat",
     "analysisMode": "single",
     "splitAnalysis": {
      "totalCount": null,

@@ -7,3 +7,4 @@ export * from "./runtime";
 export * from "./analyzer";
 export * from "./compose";
 export * from "./atelier";
+export * from "./chat-analysis";

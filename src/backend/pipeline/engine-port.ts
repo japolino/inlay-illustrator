@@ -24,6 +24,8 @@ export type { OrchestratorRunInputLike, OrchestratorRunResult } from "../../engi
 export interface EngineRunContext extends ProviderRunContext {
   /** Engine provider id of the run ("novelai" or "comfy-ui"). */
   engineProvider: ImageProviderId;
+  /** Optional stable scope key (used by AM 0.9.94 streaming preview + settlement so `providerRef` fingerprints match). */
+  scopeKey?: string;
   /**
    * AM-shaped config snapshot of the run, taken at job start (AM `captureAnalysisPreparation` / `rW`). When given, the
    * run is prepared with the analyzer of its active Atelier preset (see {@link preparedAnalysisFor}).
@@ -64,6 +66,8 @@ export interface EnginePort {
     config: InlayConfig,
     options?: { signal?: AbortSignal; onRetry?: (retry: { attempt: number; total: number } | undefined, errors: readonly unknown[]) => void },
   ): Promise<Record<string, unknown>>;
+  /** Prepare the active Atelier preset analyzer and directing analysis for a config snapshot (`rW`). */
+  prepareAnalysisFor?(snapshot: unknown): PreparedAnalysis;
   dispose(): void;
 }
 
@@ -153,7 +157,7 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
     async run(input, context, config) {
       snapshot = config;
       const engine = engineFor();
-      const runId = registry.register(context);
+      const runId = registry.register(context, context.scopeKey);
       const ref = { providerId: context.engineProvider, queueScopeKey: registry.queueScopeKey(runId) };
       runConfigs.set(ref.queueScopeKey, config);
       const outfitIndex = (input as { outfitIndex?: RunOutfitIndex }).outfitIndex;
@@ -195,8 +199,8 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
         unsubscribe();
         releaseOutfits?.();
         releaseForms?.();
-        runConfigs.delete(ref.queueScopeKey);
-        registry.release(runId);
+        registry.release(runId, context);
+        if (!registry.resolve({ providerRef: ref })) runConfigs.delete(ref.queueScopeKey);
       }
     },
     async dispatch(request, context, config, opts = {}) {
@@ -210,8 +214,11 @@ export function createEnginePort(services: BackendServices, options: EnginePortO
         return await dispatcher.generate({ ...request, providerRef, ...(opts.signal ? { signal: opts.signal } : {}) }, { retryCount: config.runtime.generationAutoRetryCount, ...(opts.onRetry ? { onRetry: opts.onRetry } : {}) });
       } finally {
         runConfigs.delete(providerRef.queueScopeKey);
-        registry.release(runId);
+        registry.release(runId, context);
       }
+    },
+    prepareAnalysisFor(configSnapshot) {
+      return preparedAnalysisFor(engineFor(), configSnapshot);
     },
     dispose() {
       current?.dispose();

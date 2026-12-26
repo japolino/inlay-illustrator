@@ -2,7 +2,7 @@
 
 ## Asset Maid
 
-Inlay Illustrator is a port of the RisuAI plugin **Asset Maid** to Lumiverse (originally ported from 0.9.88, with engine slices from 0.9.93.2, commit 3e61d74).
+Inlay Illustrator is a port of the RisuAI plugin **Asset Maid** to Lumiverse (originally ported from 0.9.88, with engine slices from 0.9.94, commit 0eafd3f).
 
 - Source: https://github.com/acahaAM/Asset-Maid
 - License: the Asset Maid repository does not publish a license file. No license terms are stated there, so no license is claimed or granted here for material derived from it.

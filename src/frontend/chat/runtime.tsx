@@ -267,6 +267,7 @@ export function sceneOptions(menu: AtelierState["directionMenu"] | null | undefi
 }
 
 const MODE_LABEL = { fixed: COUNT_LABELS.fixed, range: COUNT_LABELS.range, split: COUNT_LABELS.split } as const;
+const GENERATION_MODE_LABEL = { chat: COUNT_LABELS.simultaneous, auto: COUNT_LABELS.auto, manual: COUNT_LABELS.manual } as const;
 
 function Stepper({ value, bounds, label, decLabel, incLabel, onStep }: { value: number; bounds: { min: number; max: number }; label: string; decLabel: string; incLabel: string; onStep: (delta: -1 | 1) => void }) {
   return (
@@ -350,7 +351,7 @@ function CountPanel({ app, settings, config, chatId, generateLatest, openOvervie
   const [expanded, setExpanded] = useState(false);
   const [starting, setStarting] = useState(false);
   const chatBusy = useSelector(app.store, (s) => Object.values(s.generationJobs).some((job) => job.chatId === chatId && (job.status === "queued" || job.status === "running")));
-  const [menu, setMenu] = useState<"none" | "count" | "scene" | "resolution">("none");
+  const [menu, setMenu] = useState<"none" | "generation" | "count" | "scene" | "resolution">("none");
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "failed">("saved");
   const [sceneSaving, setSceneSaving] = useState(false);
   const failedValue = useRef<ChatImageGenerationSettings | null>(null);
@@ -586,9 +587,35 @@ function CountPanel({ app, settings, config, chatId, generateLatest, openOvervie
                 <CrosshairIcon />
               </button>
             ) : null}
-            <button type="button" class="ii-am-chat-count__option ii-am-chat-count__auto" aria-label={view.auto ? COUNT_LABELS.toManual : COUNT_LABELS.toAuto} title={view.auto ? COUNT_LABELS.toManual : COUNT_LABELS.toAuto} aria-pressed={view.auto} onClick={() => run("toggle-auto")}>
-              {view.auto ? COUNT_LABELS.auto : COUNT_LABELS.manual}
-            </button>
+            <span class="ii-am-chat-count__generation-mode">
+              <button
+                type="button"
+                class="ii-am-chat-count__option ii-am-chat-count__auto"
+                aria-label={fill(COUNT_LABELS.generationModeButton, { mode: GENERATION_MODE_LABEL[view.generationMode] })}
+                title={COUNT_LABELS.generationModeTitle}
+                aria-haspopup="menu"
+                aria-expanded={menu === "generation"}
+                onClick={() => setMenu(menu === "generation" ? "none" : "generation")}
+              >
+                {GENERATION_MODE_LABEL[view.generationMode]}
+              </button>
+              {menu === "generation" ? (
+                <div class="ii-am-chat-count__menu ii-am-chat-count__generation-menu" role="menu" aria-label={COUNT_LABELS.generationModeMenu}>
+                  {(["chat", "auto", "manual"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={view.generationMode === mode}
+                      class="ii-am-chat-count__menu-item"
+                      onClick={() => { setMenu("none"); run(`select-${mode}`); }}
+                    >
+                      {GENERATION_MODE_LABEL[mode]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </span>
           </div>
           <div class="ii-am-chat-count__quantity">
             <span class="ii-am-chat-count__mode">
@@ -605,7 +632,7 @@ function CountPanel({ app, settings, config, chatId, generateLatest, openOvervie
               </button>
               {menu === "count" ? (
                 <div class="ii-am-chat-count__menu ii-am-chat-count__mode-menu" role="menu" aria-label={COUNT_LABELS.modeMenu}>
-                  {(["fixed", "range", "split"] as const).map((mode) => (
+                  {(view.splitSupported ? (["fixed", "range", "split"] as const) : (["fixed", "range"] as const)).map((mode) => (
                     <button
                       key={mode}
                       type="button"

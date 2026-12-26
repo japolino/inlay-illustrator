@@ -55,8 +55,10 @@ export const CHAT_ERROR_LABELS = {
   noChat: "Open a chat first." // (port) 채팅을 먼저 여세요.
 } as const;
 
-/** Generation phase labels (`jye` 114241) used as toast detail. */
+/** Generation phase labels (`jye` 114241 + 0.9.94 streaming) used as toast detail. */
 export const PHASE_LABELS: Record<string, string> = {
+  "waiting-chat": "Waiting for reply", // 응답 대기
+  "streaming-preview": "Pre-generating", // 선행 생성 중
   planned: "Analysis waiting", // 분석 대기
   "analyzing-preset": "Analyzer analyzing", // Analyzer 분석중
   "analyzing-modifiers": "Modifier correcting", // Modifier 보정중
@@ -138,8 +140,12 @@ export const COUNT_LABELS = {
   expand: "Expand global image generation settings", // 전역 이미지 생성 설정 펼치기
   collapse: "Collapse global image generation settings", // 전역 이미지 생성 설정 접기
   toggleValue: "{mode} {value} images", // {고정|범위|분할} {value}장
+  simultaneous: "Simultaneous", // 동시
   auto: "Auto", // 자동
   manual: "Manual", // 수동
+  generationModeButton: "Select generation mode: {mode}", // 생성 방식 선택: {mode}
+  generationModeTitle: "Select generation mode", // 생성 방식 선택
+  generationModeMenu: "Generation mode", // 생성 방식
   toManual: "Switch to global manual generation", // 전역 수동 생성으로 변경
   toAuto: "Switch to global automatic generation", // 전역 자동 생성으로 변경
   retrySave: "Settings save failed: retry save", // 설정 저장 실패: 저장 재시도

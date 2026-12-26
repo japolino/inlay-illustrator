@@ -5,9 +5,9 @@ replaces the old Lightboard pipeline of 0.9.x.
 
 ## What it does
 
-- **Scene illustrations.** After a reply, an LLM analyzer reads the message and plans images for its paragraphs. The images
-  are generated with your Lumiverse image connection and shown between the paragraphs. The image blocks are removed
-  from the prompt before every LLM request, so the model never sees them.
+- **Scene illustrations.** The chat model can plan illustrations as it writes, or a separate analyzer can plan them
+  after the reply. Inlay sends each plan to your Lumiverse image connection, places the result between paragraphs
+  and removes illustration markup from the next request.
 - **Chat controls.** Under each reply: generate, reroll, retry and cancel, plus a revision pager. On each image: previous /
   next image, regenerate, and a click opens the zoom viewer.
 - **Zoom viewer.** Image history, prompt editing, character coordinates, seed and size, artist and outfit choice,
@@ -34,7 +34,30 @@ replaces the old Lightboard pipeline of 0.9.x.
    ComfyUI gets a flat prompt and can also receive character references and a scene layout when the workflow supports them.
 5. In the workspace, select the character, register the roster entries you want illustrated, and run the prompt
    analysis on the **Assets** or **Prompts** tab.
-6. Automatic generation is on by default. Turn it on or off in the drawer tab.
+6. In the **Inlay Illustrator** drawer, choose **Generation mode**. This setting applies across chats.
+
+## When images appear
+
+- **Simultaneous** uses Asset Maid 0.9.94's V5 instructions in the chat request. The chat model writes a hidden
+  scene plan after each illustrated passage. Inlay starts an image as soon as it receives a complete plan and shows
+  it when the image is ready. Use streaming in the chat connection to see images before the reply finishes.
+  The count panel uses your fixed count or range. Your split count is preserved for Auto.
+- **Auto** has a separate analyzer plan the images once the reply is complete. Use this mode for split analysis.
+- **Manual** waits until you click the illustration control.
+
+Simultaneous hides scene plans while the reply streams. **Continue** keeps the illustrations already in the
+reply and generates only the new ones. Changing the generation mode leaves your composition preset and image
+provider intact.
+
+Inlay uses the **Presets** permission to read the current chat's context and reply limits. It never edits your
+presets. When a context limit is available, Inlay estimates the space needed for the chat, illustration instructions
+and reply. If they would exceed that limit, Inlay shows a notice and skips illustrations for that reply. You can
+still illustrate the saved reply manually.
+
+Inlay keeps automatic progress in the toast until images are ready. It keeps the visible paragraph in place when
+an image appears above it and follows the bottom if you were already there. On renderers without paragraph
+boundaries the preview may appear at the end. The finished reply reuses matching previews. Cancelling removes
+temporary images.
 
 ## Open the workspace
 
@@ -84,13 +107,6 @@ For ComfyUI workflows with a mapped InlayMix3 prefix, start an Anima artist titl
 replace the matching default style with the preset's full prompt. Include quality and LoRA tags in that preset.
 Ordinary artist entries still add to the default style.
 
-With automatic generation, single analysis and a fixed count on ComfyUI, the opening illustration
-can start while a new reply streams. Inlay checks the opening against the finished reply before reuse.
-After a reply finishes, each planned batch reserves space between paragraphs. Finished pictures appear as they
-arrive. Reading position follows the visible paragraph, or the bottom if you were already there. On renderers
-without paragraph boundaries, previews may appear at the end of the message. The extension saves the results to
-history and writes the illustrated reply once per attempt. Cancelling removes temporary frames.
-
 ## Known gaps
 
 - Unique tag search (Danbooru) and community preset sharing are not available.
@@ -117,5 +133,5 @@ bun run build
 
 The analyzer, prompt engine and workspace design are ported from the RisuAI plugin
 [Asset Maid](https://github.com/acahaAM/Asset-Maid) by acahaAM. The generation, asset analysis and automatic character/outfit engines
-follow [0.9.93.2](https://github.com/acahaAM/Asset-Maid/commit/3e61d741cd55008893c3c4be03100666f4719c2c).
+follow [0.9.94](https://github.com/acahaAM/Asset-Maid/commit/0eafd3f195e05526e5a383f715cd932af4da3187).
 Inlay keeps its own Lumiverse UI, storage, streaming and provider adapters for NovelAI and ComfyUI.

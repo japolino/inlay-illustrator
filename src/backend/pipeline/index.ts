@@ -1,10 +1,11 @@
 /**
- * Chat illustration pipeline module (Asset Maid 0.9.88 chat pipeline on Lumiverse).
+ * Chat illustration pipeline module (Asset Maid 0.9.94 on Lumiverse).
  *
  *   const { pipeline } = createPipelineModule(services, getModules);
  *   spindle.on("GENERATION_ENDED", (p) => pipeline.handleGenerationEnded(p));
- *   spindle.on("MESSAGE_SWIPED" | "MESSAGE_DELETED" | "GENERATION_STARTED" | ..., (p) => pipeline.handleHostEvent(name, p));
- *   spindle.registerInterceptor((messages) => pipeline.stripForInterceptor(messages));
+ *   for (const name of ["GENERATION_STARTED", "GENERATION_IN_PROGRESS", "STREAM_TOKEN_RECEIVED", "GENERATION_STOPPED", ...])
+ *     spindle.on(name, (p) => pipeline.handleHostEvent(name, p));
+ *   spindle.registerInterceptor((messages, context) => pipeline.interceptRequest(messages, context));
  *   await pipeline.recover();
  *
  * Files: controller.ts (jobs + flows), generate.ts (one message run over the engine), engine-port.ts + providers.ts
@@ -20,6 +21,7 @@ import { sharePictures } from "./shared-pictures.js";
 export type { ChatPipeline, PublishResult } from "./controller.js";
 export type { EnginePort, EngineRunContext } from "./engine-port.js";
 export { stripForInterceptor, cleanMessageContent, bakeMessage } from "./markup.js";
+export { CHAT_ANALYSIS_HIDE_REGEX, CHAT_ANALYSIS_REGEX_SCRIPT_ID, syncChatAnalysisDisplayRegex } from "./chat-analysis.js";
 
 declare module "../rpc/types.js" {
   interface BackendModules {

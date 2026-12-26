@@ -116,6 +116,41 @@ describe("chat side (DOM, dev mock)", () => {
     expect(bubble.querySelectorAll("p")).toHaveLength(2);
   });
 
+  test("shows ready images in the live reply before a saved state exists, without inserting queued placeholders", async () => {
+    const r = rig();
+    await r.app.init();
+    const row = doc.createElement("div");
+    row.dataset.messageId = "staged";
+    doc.body.appendChild(row);
+    const html = '<article data-message-id="staged" data-part="streaming"><div data-message-streaming="true"><p>The train slowed.</p><p>The platform was empty.</p></div></article>';
+    row.innerHTML = html;
+    const preview = { slotId: "c", slotIndex: 0, before: "The train slowed.", after: "", width: 832, height: 1216 };
+    const send = (id?: string, chatId = "chat-1", messageId = "staged", jobId = "stream:g") => r.mock.emit("generation.progress", {
+      jobId, chatId, messageKey: "illustration:" + messageId + "@0", attemptKind: "automatic",
+      status: "running", phase: "streaming-preview", progress: { label: "Image 1/2" }, requestedCount: 2,
+      completedSlots: id ? 1 : 0, failedSlots: 0, canRetry: false, canRestart: false, previews: [{ ...preview, imageId: id }],
+    });
+    send("foreign", "chat-2", "staged", "stream:foreign");
+    send("another", "chat-1", "elsewhere", "stream:unrelated");
+    send();
+    r.chat.reconcileNow();
+    expect(row.querySelector("[data-ii-preview]")).toBeNull();
+    send("arrival");
+    const img = await until(() => row.querySelector("[data-ii-preview] img"));
+    expect(img.getAttribute("src")).toEndWith("/arrival");
+    expect(row.querySelector(".ii-am-chat-footer")).toBeNull();
+    expect(row.querySelector("[data-ii-preview]")?.previousElementSibling?.textContent).toBe("The train slowed.");
+    row.innerHTML = html.replace("empty.", "empty. A whistle sounded.");
+    await until(() => row.querySelector("[data-ii-preview] img"));
+    expect(row.querySelector("[data-ii-preview] img")).toBe(img);
+    expect(row.querySelectorAll("[data-ii-preview]")).toHaveLength(1);
+    r.mock.emit("generation.finished", { jobId: "stream:g", chatId: "chat-1", messageKey: "illustration:staged@0", result: "completed" });
+    send("arrival", "chat-1", "staged", "job:final");
+    r.chat.reconcileNow();
+    expect(row.querySelector("[data-ii-preview] img")).toBe(img);
+    expect(row.querySelectorAll("[data-ii-preview]")).toHaveLength(1);
+  });
+
   test("anchor follows the visible paragraph through replacement, respects scrolling and pins only the bottom", () => {
     const scroller = doc.createElement("div");
     doc.body.appendChild(scroller);
@@ -291,11 +326,18 @@ describe("chat side (DOM, dev mock)", () => {
     expect(retry.getAttribute("aria-label")).toBe("Settings save failed: retry save");
     expect(retry.getAttribute("title")).toBe("Retry settings save");
     expect(retry.previousElementSibling?.className).toBe("ii-am-chat-count__quantity");
-    expect(q(".ii-am-chat-count__settings .ii-am-chat-count__auto")?.textContent).toBe("Auto");
+    expect(q(".ii-am-chat-count__settings .ii-am-chat-count__auto")?.textContent).toBe("Simultaneous");
     r.mock.handlers["chatImageGeneration.set"] = realSet;
     retry.click();
     await until(() => calls(r, "chatImageGeneration.set").length === 2 && !q(".ii-am-chat-count__retry"));
     expect((calls(r, "chatImageGeneration.set")[1]!.params as { settings: { countPolicy: { max: number } } }).settings.countPolicy.max).toBe(2);
+    // 3-way generation mode menu switches to Auto, exposing Split in the count menu (AM 0.9.94).
+    q(".ii-am-chat-count__auto")!.click();
+    await until(() => q('.ii-am-chat-count__generation-menu [role="menuitemradio"]'));
+    const items = [...doc.querySelectorAll('.ii-am-chat-count__generation-menu [role="menuitemradio"]')];
+    expect(items.map((el) => el.textContent)).toEqual(["Simultaneous", "Auto", "Manual"]);
+    (items[1] as HTMLElement).click();
+    await until(() => q(".ii-am-chat-count__auto")?.textContent === "Auto");
   });
 
   test("floating count panel: the panel sits in a fixed anchor that opens away from the handle (AM 0.9.91)", async () => {

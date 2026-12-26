@@ -17,7 +17,32 @@ function ownedBlock(pattern: string): RegExp {
 const LEGACY_BLOCK = ownedBlock(
   `${MARKER_PATTERN}\\s*(?:(?:${MARKDOWN_IMAGE_PATTERN}|${HTML_IMAGE_PATTERN})\\s*)?${LEGACY_DETAILS_PATTERN}`
 );
-const CURRENT_BLOCK = ownedBlock(`(?:${MARKER_PATTERN}\\s*)?${CURRENT_DIV_PATTERN}`);
+const CURRENT_BLOCK_RAW = new RegExp(`(?:${MARKER_PATTERN}\\s*)?${CURRENT_DIV_PATTERN}`, "gi");
+const ADDED_END_BREAK_ATTR = /\bdata-(?:inlay-illustrator|am)-added-end-break\s*=\s*(?:"true"|'true'|true(?=[\s>]))/iu;
+const TRAILING_BLANK_LINE = /^(?:[ \t]*\r?\n){2}/u;
+const PRECEDING_BLANK_LINE = /(?:\r\n\r\n|\n\n)$/u;
+
+function stripCurrentBlocks(content: string): string {
+  const matches: Array<{ start: number; end: number; html: string }> = [];
+  CURRENT_BLOCK_RAW.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = CURRENT_BLOCK_RAW.exec(content)) !== null) {
+    matches.push({ start: m.index, end: m.index + m[0].length, html: m[0] });
+  }
+  if (!matches.length) return content;
+  let out = content;
+  for (let i = matches.length - 1; i >= 0; i -= 1) {
+    const item = matches[i]!;
+    if (ADDED_END_BREAK_ATTR.test(item.html)) {
+      out = out.slice(0, item.start).replace(PRECEDING_BLANK_LINE, "") + out.slice(item.end);
+    } else {
+      const after = out.slice(item.end);
+      const sep = TRAILING_BLANK_LINE.exec(after);
+      out = out.slice(0, item.start) + after.slice(sep?.[0].length ?? 0);
+    }
+  }
+  return out;
+}
 const MARKER_IMAGE_BLOCK = ownedBlock(
   `${MARKER_PATTERN}\\s*(?:${MARKDOWN_IMAGE_PATTERN}|${HTML_IMAGE_PATTERN})`
 );
@@ -35,9 +60,7 @@ const PROMPT_ATTRIBUTE = /\s+data-inlay-illustrator-(?:negative-prompt|perspecti
  */
 export function stripInlayContent(content: string): string {
   if (!content.includes("inlay-illustrator") && !content.includes("inlay_illustrator")) return content;
-  return content
-    .replace(LEGACY_BLOCK, "")
-    .replace(CURRENT_BLOCK, "")
+  return stripCurrentBlocks(content.replace(LEGACY_BLOCK, ""))
     .replace(MARKER_IMAGE_BLOCK, "")
     .replace(PROMPT_PRE_BLOCK, "")
     .replace(ORPHAN_MARKER, "")

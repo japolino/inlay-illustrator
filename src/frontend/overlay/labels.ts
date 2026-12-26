@@ -109,8 +109,13 @@ export const LAUNCHER_LABELS = {
   missing: (list: string) => `Missing: ${list}`,
   jobs: "Jobs",
   idle: "Idle",
-  autoGeneration: "Automatic chat images", // 자동 생성
-  autoGenerationHint: "Illustrate new assistant messages automatically.",
+  autoGeneration: "Generation mode", // 생성 방식
+  autoGenerationHint: "Simultaneous analyzes and streams images during the reply; Auto runs after; Manual waits for a click.",
+  generationModes: [
+    { value: "chat", label: "Simultaneous" },
+    { value: "auto", label: "Auto" },
+    { value: "manual", label: "Manual" },
+  ] as ReadonlyArray<{ value: "chat" | "auto" | "manual"; label: string }>,
   runtimeCorner: "Count button corner",
   inputBarLabel: "Inlay Illustrator",
   inputBarSubtitle: "Open the Inlay Illustrator workspace"

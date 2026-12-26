@@ -10,8 +10,10 @@ export interface Label {
   ko: string;
 }
 
-/** AM `jye` 114241 (phase / status -> label). */
+/** AM `jye` 114241 + 0.9.94 streaming labels (phase / status -> label). */
 export const PHASE_LABELS = Object.freeze({
+  "waiting-chat": { en: "Waiting for reply", ko: "응답 대기" },
+  "streaming-preview": { en: "Pre-generating", ko: "선행 생성 중" },
   queued: { en: "Preparing image generation", ko: "이미지 생성 준비 중" },
   planned: { en: "Preparing image generation", ko: "이미지 생성 준비 중" },
   "analyzing-preset": { en: "Analyzer analyzing", ko: "Analyzer 분석중" },
@@ -62,7 +64,48 @@ export const PIPELINE_TEXT = Object.freeze({
     en: "No saved count settings for this job. Use regenerate all instead.",
     ko: "원래 장수 설정 기록이 없습니다. 전체 다시 생성을 사용하세요.",
   },
+  missingChatAnalysis: {
+    en: "No completed simultaneous chat analysis was found in this reply. Switch to Manual or click Generate to analyze this reply separately.",
+    ko: "이 답변에 완성된 채팅 동시 분석 결과가 없습니다. ‘수동’을 선택해 이 답변을 다시 분석할 수 있습니다.",
+  },
+  chatAnalysisRestoreFailed: {
+    en: "Could not restore the scene or character/outfit references from simultaneous chat analysis.",
+    ko: "문단 삽화의 장면이나 인물·의상 참조를 복원할 수 없습니다.",
+  },
+  continuationChanged: {
+    en: "The earlier illustrations changed while the reply was continuing. Kept the current image history.",
+    ko: "이어쓰기 중 이전 삽화가 변경되어 현재 이미지 기록을 유지했습니다.",
+  },
+  chatAnalysisDuplicateSlot: {
+    en: "Illustration #{n} landed on the same paragraph break as an earlier illustration and could not be restored.",
+    ko: "{n}번째 삽화가 앞선 삽화와 같은 문단 사이에 있어 복원할 수 없습니다.",
+  },
 } satisfies Record<string, Label>);
+
+/** AM 0.9.94 `uht_94`: streaming pre-generation status label. */
+export function streamingPreviewProgress(
+  state: { completed: number; failed: number; generating: boolean; limit: number },
+  ranged: boolean,
+): ProgressInfo {
+  const { generating, completed, failed, limit } = state;
+  const current = generating ? completed + failed + 1 : completed;
+  const countEn = ranged ? `${current}` : `${current}/${limit}`;
+  const countKo = ranged ? `${current}장` : `${current}/${limit}`;
+  let en: string;
+  let ko: string;
+  if (!generating && failed > 0) {
+    en = `Pre-generated ${completed} · Failed ${failed}`;
+    ko = `선행 생성 ${completed}장 · 실패 ${failed}장`;
+  } else if (!generating && completed >= limit) {
+    en = `Pre-generation complete · ${countEn}`;
+    ko = `선행 생성 완료 · ${countKo}`;
+  } else {
+    en = `Pre-generating · ${countEn}`;
+    ko = `선행 생성 중 · ${countKo}`;
+  }
+  const fraction = 0.2 + ((0.8 - 0.2) * completed) / Math.max(1, limit);
+  return { label: en, labelKo: ko, done: completed, total: limit, fraction };
+}
 
 export function formatLabel(label: Label, values: Record<string, string | number> = {}): Label {
   const fill = (s: string) => s.replace(/\{(\w+)\}/gu, (_m, k: string) => String(values[k] ?? `{${k}}`));
@@ -80,7 +123,9 @@ export function phaseProgress(
   const count = Math.max(1, detail.imageCount ?? 1);
   const step = (1 - 0.04) / (count + 2);
   let fraction = 0.04;
-  if (detail.regenerate) {
+  if (phase === "waiting-chat") fraction = 0.04;
+  else if (phase === "streaming-preview") fraction = Math.min(0.8, 0.2 + (0.6 * (detail.imageIndex ?? 0)) / count);
+  else if (detail.regenerate) {
     fraction = phase === "analyzing-preset" || phase === "analyzing-modifiers" ? 0.28 : phase === "planning" ? 0.5 : phase === "committing" ? 0.97 : phase === "generating" ? 0.6 + 0.36 * Math.min(1, (detail.imageIndex ?? 0) / count) : 0.03;
   } else if (phase === "planning") fraction = 0.04 + 2 * step;
   else if (phase === "committing") fraction = 0.99;

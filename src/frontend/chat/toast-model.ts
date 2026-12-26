@@ -162,6 +162,8 @@ export function runningMessage(job: GenerationJobSnapshot): string {
   let message: string;
   if (isRegenerate(job.attemptKind)) {
     message = job.status === "queued" ? TOAST_LABELS.regenWaiting : TOAST_LABELS.regenRunning;
+  } else if (job.phase === "waiting-chat" || job.phase === "streaming-preview") {
+    message = job.progress.label || PHASE_LABELS[job.phase] || TOAST_LABELS.waiting;
   } else if (job.status === "queued" || job.phase === "planned") {
     message = TOAST_LABELS.waiting;
   } else if (job.phase === "analyzing-preset" || job.phase === "analyzing-modifiers" || job.phase === "planning") {
@@ -179,6 +181,7 @@ export function runningDetail(job: GenerationJobSnapshot): string {
   const parts: string[] = [];
   const queue = job.progress.queue;
   if (queue && queue.position >= 1 && queue.depth >= 1) parts.push(fill(TOAST_LABELS.queue, { p: queue.position, d: queue.depth }));
+  if (job.phase === "waiting-chat" || job.phase === "streaming-preview") return parts.join(" · ");
   const label = job.progress.label || PHASE_LABELS[job.phase] || "";
   if (label) parts.push(label);
   return parts.join(" · ");

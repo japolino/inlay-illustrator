@@ -224,7 +224,7 @@ export interface OutfitImageResult { resultId: string; imageId: string; url: str
 
 /** Chat-side generation attempt kinds (AM `attemptKind`). */
 export type AttemptKind = "automatic" | "initial" | "retry" | "reroll" | "regenerate";
-export type GenerationPhase = "planned" | "analyzing-preset" | "analyzing-modifiers" | "planning" | "generating" | "committing";
+export type GenerationPhase = "waiting-chat" | "streaming-preview" | "planned" | "analyzing-preset" | "analyzing-modifiers" | "planning" | "generating" | "committing";
 export type GenerationResultKind = "completed" | "failed" | "blocked" | "cancelled" | "presentation-deferred";
 
 /** Message identity in Lumiverse terms. */
