@@ -97,6 +97,32 @@ export function messageSlots(
   return { ...buildIllustrationSlots({ messageKey, content: clean, nativeAssetDetectors: [...detectors], includeEnd }), clean };
 }
 
+/**
+ * Some Risu cards call setChat after generation to insert native pictures
+ * and append their panel terminator and opaque save seed. A byte comparison
+ * would throw away every completed preview. Compare the ordered paragraphs
+ * that actually delimit illustration slots. Never write this normalized view
+ * back to chat — bakeMessage must always use the latest original content.
+ */
+export function simultaneousStory(source: string, detectors: readonly NativeAssetDetector[]) {
+  const paragraphs = (clean: string) => {
+    const narrative = clean.trimEnd().replace(/<!--\[SEED\|[^\]\r\n]{1,256}\]-->$/u, "").trimEnd().replace(/★■$/u, "");
+    // Same native detectors and paragraph boundaries as the final bake.
+    const tags = detectNativeAssetMarkups(narrative, { customImageTokenDetectors: [...detectors] });
+    return splitWithoutMarkups("story", narrative, tags.map(m => m.sourceMarkup), true).paragraphs;
+  };
+  let original: string[] | undefined;
+  let previous = source;
+  return (clean: string): boolean => {
+    if (clean === source || clean === previous) return true;
+    original ??= paragraphs(source);
+    const current = paragraphs(clean);
+    if (!original.length || current.length !== original.length || !current.every((p, i) => p === original![i])) return false;
+    previous = clean;
+    return true;
+  };
+}
+
 /** AM `YNe_94` (was `rIe` 171433) over a text that may contain carriers: paragraph text drops carriers and native markups. */
 function splitWithoutMarkups(messageKey: string, text: string, markups: readonly string[], includeEnd = false): ParagraphSlotSplit {
   const list = [...new Set(markups.map((m) => String(m ?? "")).filter(Boolean))].sort((a, b) => b.length - a.length);

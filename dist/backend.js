@@ -51375,7 +51375,9 @@ function messageUiState(doc, input) {
   const resolved = activeRevisionId ? listRevisionSlots(doc.history, planKey, activeRevisionId) : [];
   const slots = resolved.map((s) => {
     const entries = [...s.entries].sort(compareHistoryEntries);
+    const anchor = input.content?.includes('data-inlay-illustrator-entry-id="' + s.defaultEntry.entryId + '"') ? plan?.slots.find((p) => p.slotId === s.slot.slotId) : undefined;
     return {
+      ...anchor ? { placement: { before: anchor.beforeText.slice(-120), after: anchor.afterText.slice(0, 120) } } : {},
       slotId: s.slot.slotId,
       slotIndex: s.slot.slotIndex,
       entries: entries.map((e) => {
@@ -51412,6 +51414,7 @@ function messageUiState(doc, input) {
     revisions,
     activeRevisionId,
     slots,
+    ...plan?.nativeAssetSuppressed && activeRevisionId && slots.some((s) => s.placement) ? { suppressNativeAssets: true } : {},
     allSlotsDeleted: !!active && slots.length === 0 && !!active.deletedSlotIndices?.length,
     ...input.lastError ? { lastError: input.lastError } : plan?.status === "error" && plan.error ? { lastError: { code: "provider-error", message: plan.error, retryable: true } } : {}
   };
@@ -62609,6 +62612,25 @@ function messageSlots(messageKey, content, detectors = [], includeEnd = false) {
   const clean2 = cleanMessageContent(content);
   return { ...buildIllustrationSlots2({ messageKey, content: clean2, nativeAssetDetectors: [...detectors], includeEnd }), clean: clean2 };
 }
+function simultaneousStory(source, detectors) {
+  const paragraphs = (clean2) => {
+    const narrative = clean2.trimEnd().replace(/<!--\[SEED\|[^\]\r\n]{1,256}\]-->$/u, "").trimEnd().replace(/★■$/u, "");
+    const tags = detectNativeAssetMarkups2(narrative, { customImageTokenDetectors: [...detectors] });
+    return splitWithoutMarkups("story", narrative, tags.map((m) => m.sourceMarkup), true).paragraphs;
+  };
+  let original;
+  let previous = source;
+  return (clean2) => {
+    if (clean2 === source || clean2 === previous)
+      return true;
+    original ??= paragraphs(source);
+    const current2 = paragraphs(clean2);
+    if (!original.length || current2.length !== original.length || !current2.every((p, i) => p === original[i]))
+      return false;
+    previous = clean2;
+    return true;
+  };
+}
 function splitWithoutMarkups(messageKey, text6, markups, includeEnd = false) {
   const list5 = [...new Set(markups.map((m) => String(m ?? "")).filter(Boolean))].sort((a, b) => b.length - a.length);
   return splitParagraphSlots2(messageKey, text6, {
@@ -64676,15 +64698,38 @@ function createChatAnalysisManager(deps) {
         activeBatch?.cancel();
         activeBatch = undefined;
       }
+      const frames = [...turn.previewFrames.values()];
+      const previewFrames = frames.map((frame) => {
+        const moved = aligned?.moves.get("slot:" + frame.slotId) ?? aligned?.moves.get("slot:" + planKey + ":slot:" + frame.slotIndex);
+        const slot = moved ? slots2.find((s3) => "slot:" + s3.slotId === moved) : slots2[frame.slotIndex];
+        if (!slot || slot.slotId === frame.slotId)
+          return frame;
+        return {
+          ...frame,
+          slotId: slot.slotId,
+          slotIndex: slot.index,
+          before: slot.beforeText.slice(-120),
+          after: slot.afterText.slice(0, 120)
+        };
+      });
+      if (previewFrames.length && (turn.messageId !== input.messageId || previewFrames.some((p, i) => p !== frames[i]))) {
+        callbacks?.onPreviewProgress?.({
+          ...turn,
+          messageId: input.messageId,
+          swipeIndex: input.swipeIndex,
+          previewFrames: new Map(previewFrames.map((frame) => [frame.slotId, frame]))
+        });
+      }
       const finalRaw = continuation ? { ...raw, illustrations: filterContinuationIllustrations2(raw.illustrations, continuation) } : raw;
       return {
         status: "settled",
+        source: cleanReply,
         scopeKey: `stream:${turn.generationId}`,
         chatArt: turn.chatArt,
         analysis: { raw: finalRaw, snapshot: turn.contract.snapshot },
         ...activeBatch ? { batch: activeBatch } : {},
         previewImageIds: turn.previewImageIds,
-        previewFrames: [...turn.previewFrames.values()].sort((a, b) => a.slotIndex - b.slotIndex),
+        previewFrames: previewFrames.sort((a, b) => a.slotIndex - b.slotIndex),
         detectors: turn.detectors,
         slots: slots2,
         analysisConfig: turn.analysisConfig,
@@ -64918,12 +64963,15 @@ function createChatPipelineController(services2, engine, options = {}) {
     const index = messages.findIndex((m) => m.id === messageId);
     return { index, view: index >= 0 ? messages[index] : undefined };
   };
-  const targetGuard = (target, source) => async () => {
+  const targetGuard = (target, source, sameStory) => async () => {
     const messages = await loadMessages(services2.host, target.chatId);
     const { view } = findMessage(messages, target.messageId);
     const content = view ? swipeContent(view, target.swipeIndex) : null;
-    if (source !== undefined && content !== null && cleanMessageContent(content) !== source)
-      throw new DOMException("Message edited", "AbortError");
+    if (source !== undefined && content !== null) {
+      const clean2 = cleanMessageContent(content);
+      if (clean2 !== source && !sameStory?.(clean2))
+        throw new DOMException("Message edited", "AbortError");
+    }
     if (content === null)
       throw Object.assign(new Error(PIPELINE_TEXT.targetChanged.en), { name: "ChatResponseTargetChangedError", retryable: false });
   };
@@ -64931,7 +64979,24 @@ function createChatPipelineController(services2, engine, options = {}) {
     const document2 = await services2.storage.loadCharacterDocument(characterId);
     return { visibility: resolveEffectiveConfig(config2, { characterId, document: document2 }).nativeAssetVisibility, document: document2 };
   };
-  const publishOnce = async (chatId, planKey) => {
+  const cardCommits = new Map;
+  const changedCardLayer = (card, content) => {
+    if (card.published === undefined || content === card.published)
+      return false;
+    const clean2 = cleanMessageContent(content);
+    return clean2.replace(/\s+/gu, " ").trim() !== cleanMessageContent(card.published).replace(/\s+/gu, " ").trim() && card.sameStory(clean2);
+  };
+  const rememberCard = (key2, revisionId, sameStory) => {
+    for (const [id, entry] of cardCommits)
+      if (entry.expires <= now())
+        cardCommits.delete(id);
+    while (cardCommits.size >= 16)
+      cardCommits.delete(cardCommits.keys().next().value);
+    const card = { revisionId, sameStory, expires: now() + 120000, repairs: 0 };
+    cardCommits.set(key2, card);
+    return card;
+  };
+  const publishOnce = async (chatId, planKey, card) => {
     const historyId = planKey.replace(/^illustration:/u, "");
     const parsed = parseHistoryMessageId(historyId);
     if (!parsed)
@@ -64943,10 +65008,14 @@ function createChatPipelineController(services2, engine, options = {}) {
     const content = view ? swipeContent(view, parsed.swipeIndex) : null;
     if (!view || view.role !== "assistant" || content === null)
       return "missing";
+    if (card && (card.expires <= now() || card.expected !== undefined && (view.swipeId !== parsed.swipeIndex || content !== card.expected)))
+      return "missing";
     const [doc, config2, chat2] = await Promise.all([services2.storage.loadChatData(chatId), services2.storage.loadConfig(), getChat(chatId)]);
     const characterId = await speakingCharacterId(services2, chat2, view);
     const { visibility, document: document2 } = await nativeVisibility(config2, characterId);
     const selection = bakeSelection(doc, planKey, { chatId, messageId: parsed.messageId, swipeIndex: parsed.swipeIndex, widthPercent: config2.runtime.chatImageWidthPercent });
+    if (card && (disposed || cardCommits.get(k(chatId, planKey)) !== card || card.revisionId !== selection.revisionId || !card.sameStory(cleanMessageContent(content))))
+      return "missing";
     const result = bakeMessage({
       content,
       messageKey: planKey,
@@ -64955,19 +65024,29 @@ function createChatPipelineController(services2, engine, options = {}) {
       nativeAssetDetectors: nativeDetectorsFor(characterId, "", document2),
       ...selection.endSlotIndex !== undefined ? { endSlotIndex: selection.endSlotIndex } : {}
     });
-    if (!result.changed)
+    if (!result.changed) {
+      if (card)
+        card.published = content;
       return "published";
+    }
     const fresh = findMessage(await loadMessages(services2.host, chatId), parsed.messageId).view;
-    if (!fresh || swipeContent(fresh, parsed.swipeIndex) !== content)
-      return tracker.isStreaming(chatId, parsed.messageId) ? "streaming" : "missing";
+    const latest = fresh ? swipeContent(fresh, parsed.swipeIndex) : null;
+    if (!fresh || latest !== content) {
+      return tracker.isStreaming(chatId, parsed.messageId) || card && latest !== null && card.sameStory(cleanMessageContent(latest)) ? "streaming" : "missing";
+    }
     if (tracker.isStreaming(chatId, parsed.messageId))
       return "streaming";
+    if (card) {
+      if (disposed || cardCommits.get(k(chatId, planKey)) !== card || card.expected !== undefined && fresh.swipeId !== parsed.swipeIndex)
+        return "missing";
+      card.published = result.text;
+    }
     await writeSwipeContent(services2.host, chatId, fresh, parsed.swipeIndex, result.text);
     return "published";
   };
-  const publish = (chatId, planKey, attempt2 = 0) => {
+  const publish = (chatId, planKey, attempt2 = 0, card) => {
     const key2 = k(chatId, parseHistoryMessageId(planKey.replace(/^illustration:/u, ""))?.messageId ?? planKey);
-    const run = (publishChains.get(key2) ?? Promise.resolve()).then(() => publishOnce(chatId, planKey), () => publishOnce(chatId, planKey));
+    const run = (publishChains.get(key2) ?? Promise.resolve()).then(() => publishOnce(chatId, planKey, card), () => publishOnce(chatId, planKey, card));
     const tail = run.catch(() => {
       return;
     });
@@ -64986,6 +65065,8 @@ function createChatPipelineController(services2, engine, options = {}) {
         return;
       }
       if (attempt2 >= publishMaxAttempts) {
+        if (card)
+          return;
         log("warn", "Gave up updating the illustrated message (still streaming, or the host write failed); retrying when a generation in the chat ends.", { chatId, planKey });
         const keys = stalePublishes.get(chatId) ?? new Set;
         stalePublishes.set(chatId, keys.add(planKey));
@@ -64995,7 +65076,7 @@ function createChatPipelineController(services2, engine, options = {}) {
         attempt: attempt2 + 1,
         timer: setTimeout(() => {
           publishRetries.delete(retryKey);
-          publish(chatId, planKey, entry.attempt).then((r) => r === "published" && emitChanged(chatId, [planKey])).catch((e) => log("warn", "Illustration publish retry failed", toRpcError(e)));
+          publish(chatId, planKey, entry.attempt, card).then((r) => r === "published" && emitChanged(chatId, [planKey])).catch((e) => log("warn", "Illustration publish retry failed", toRpcError(e)));
         }, publishDelays[attempt2] ?? publishDelays.at(-1))
       };
       publishRetries.set(retryKey, entry);
@@ -65019,7 +65100,7 @@ function createChatPipelineController(services2, engine, options = {}) {
     for (const planKey of keys)
       publish(chatId, planKey).then((r) => r === "published" && emitChanged(chatId, [planKey])).catch((e) => log("warn", "Illustration publish retry failed", toRpcError(e)));
   };
-  const publishCommitted = (chatId, planKey) => publish(chatId, planKey).catch((e) => {
+  const publishCommitted = (chatId, planKey, card) => publish(chatId, planKey, 0, card).catch((e) => {
     log("warn", "The illustrated message could not be updated; retrying in the background.", toRpcError(e));
     return "failed";
   });
@@ -65145,6 +65226,7 @@ function createChatPipelineController(services2, engine, options = {}) {
     const historyId = toHistoryMessageId(messageId, swipeIndex);
     const planKey = job.planKey;
     const skey = k(chatId, planKey);
+    cardCommits.delete(skey);
     const signal = job.controller.signal;
     setRetryErrors(job, { engine: [] });
     if ((opts.automatic || opts.waitForChat) && tracker.isStreaming(chatId)) {
@@ -65246,6 +65328,7 @@ function createChatPipelineController(services2, engine, options = {}) {
       const requestedCount = opts.revision ? 1 : plan2.requestedCount;
       job.snapshot.requestedCount = requestedCount;
       const settled = opts.chatAnalysisSettled;
+      const sameStory = settled && simultaneousStory(settled.source, detectors);
       if (settled && visibility === "hidden")
         job.snapshot.suppressNativeAssets = true;
       if (settled?.previewFrames.length) {
@@ -65301,7 +65384,7 @@ function createChatPipelineController(services2, engine, options = {}) {
           settings: runSettings,
           chatData: doc0,
           signal,
-          assertTarget: targetGuard(job.target, built.clean),
+          assertTarget: targetGuard(job.target, settled?.source ?? built.clean, sameStory),
           onPhase: (phase, detail2) => setPhase(job, phase, { imageIndex: detail2.imageIndex, imageCount: detail2.imageCount ?? requestedCount, providerStage: detail2.providerStage }),
           onPreviews: (updates) => {
             if (signal.aborted || opts.revision)
@@ -65311,6 +65394,11 @@ function createChatPipelineController(services2, engine, options = {}) {
               const old = frames.get(update.slotId);
               if (old?.imageId && !update.imageId)
                 continue;
+              if (update.imageId)
+                for (const [id, frame] of frames) {
+                  if (id !== update.slotId && frame.imageId === update.imageId)
+                    frames.delete(id);
+                }
               frames.set(update.slotId, { ...update, width: update.width || old?.width || 1024, height: update.height || old?.height || 1024 });
             }
             job.snapshot.previews = [...frames.values()].sort((a, b) => a.slotIndex - b.slotIndex);
@@ -65468,7 +65556,8 @@ function createChatPipelineController(services2, engine, options = {}) {
           for (const r of result.records)
             s3.records[r.entryId] = r;
         }, written.history).catch((e) => log("warn", "Generation records could not be saved", toRpcError(e)));
-      const published = await publishCommitted(chatId, planKey);
+      const card = sameStory && finalPlan.activeRevisionId && finalPlan.entries.length ? rememberCard(skey, finalPlan.activeRevisionId, sameStory) : undefined;
+      const published = await publishCommitted(chatId, planKey, card);
       if (published === "missing")
         log("warn", "The illustrated message could not be resolved for publishing.", { chatId, planKey });
       emitChanged(chatId, [planKey]);
@@ -66319,6 +66408,39 @@ function createChatPipelineController(services2, engine, options = {}) {
         return;
       case "GENERATION_ENDED":
         return handleGenerationEnded(raw);
+      case "MESSAGE_EDITED":
+      case "SWIPE_EDITED": {
+        if (!chatId || !cardCommits.size || disposed)
+          return;
+        const message = rec16(payload.message);
+        const id = str13(message.id);
+        const swipe = Number(message.swipe_id);
+        if (!id || !Number.isSafeInteger(swipe) || typeof message.content !== "string")
+          return;
+        const key2 = illustrationMessageKey(toHistoryMessageId(id, swipe));
+        const token = k(chatId, key2);
+        const card = cardCommits.get(token);
+        if (!card || card.published === undefined)
+          return;
+        if (card.expires <= now() || card.repairs >= 3 || tracker.isStreaming(chatId, id)) {
+          cardCommits.delete(token);
+          return;
+        }
+        if (message.content === card.published)
+          return;
+        const current2 = findMessage(await loadMessages(services2.host, chatId), id).view;
+        if (!current2 || current2.swipeId !== swipe || swipeContent(current2, swipe) !== message.content || cardCommits.get(token) !== card)
+          return;
+        if (!changedCardLayer(card, message.content)) {
+          cardCommits.delete(token);
+          return;
+        }
+        const repair = { ...card, expected: message.content, repairs: card.repairs + 1 };
+        cardCommits.set(token, repair);
+        if (await publishCommitted(chatId, key2, repair) === "published")
+          emitChanged(chatId, [key2]);
+        return;
+      }
       case "MESSAGE_DELETED": {
         const ids = [str13(payload.messageId), str13(rec16(payload.message).id), ...Array.isArray(payload.messageIds) ? payload.messageIds.map(str13) : []].filter(Boolean);
         for (const id of ids)
@@ -66398,6 +66520,7 @@ function createChatPipelineController(services2, engine, options = {}) {
       for (const r of publishRetries.values())
         clearTimeout(r.timer);
       publishRetries.clear();
+      cardCommits.clear();
       stalePublishes.clear();
       tracker.clear();
       engine.dispose();
@@ -66812,11 +66935,14 @@ function createChatPipelineController(services2, engine, options = {}) {
         const running = messageJob ?? [...slotJobs.values()].find((j) => j.target.chatId === chatId && j.planKey === planKey);
         const latest = running ?? [...jobs.values()].reverse().find((j) => j.target.chatId === chatId && j.planKey === planKey && !j.dismissed);
         const lastError = lastErrors.get(k(chatId, planKey));
+        const card = cardCommits.get(k(chatId, planKey));
+        const content = card?.published && card.expires > now() && (card.repairs < 3 || card.expected === m.content) && card.revisionId === doc.history.messagesByKey[planKey]?.activeRevisionId && !tracker.isStreaming(chatId, m.id) && changedCardLayer(card, m.content) ? card.published : m.content;
         out.push(messageUiState(doc, {
           chatId,
           messageId: m.id,
           swipeIndex: m.swipeId,
           eligible: isIllustratableMessage(m),
+          content,
           ...latest ? { job: jsonClone(latest.snapshot) } : {},
           busy: !!messageJob && (messageJob.snapshot.status === "queued" || messageJob.snapshot.status === "running"),
           regeneratingSlotIds: regenerating,

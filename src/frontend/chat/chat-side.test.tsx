@@ -8,6 +8,8 @@ import { mockChat } from "../dev/mock/chat.js";
 import { renderChatFixture } from "../dev/chat-fixture.js";
 import { createChatSide, type ChatSideController, type ChatSideOptions } from "./controller.js";
 import { capturePosition, createPreviewLayer } from "./previews.js";
+import { bakedBlocks, findBakedImage } from "./dom.js";
+import { renderIllustrationBlock } from "../../shared/contract/chat-dom.js";
 import { runtimeCornerPreference } from "./corner.js";
 import { createZoomViewer, type ZoomViewer } from "../zoom/index.js";
 
@@ -217,6 +219,73 @@ describe("chat side (DOM, dev mock)", () => {
     expect(display(".image-container")).not.toBe("none");
   });
 
+  test("a recycled preview's missing inner nodes, source and both prose anchors recover before paint", async () => {
+    const r = rig();
+    await r.app.init();
+    const row = doc.createElement("article");
+    row.dataset.messageId = "recycled";
+    row.dataset.part = "streaming";
+    row.innerHTML = '<div data-message-streaming="true"><p>The tram stopped.</p><p>In the rain.</p></div>';
+    doc.body.appendChild(row);
+    const preview = { slotId: "slot-a", slotIndex: 0, imageId: "tram", before: "The tram stopped.", after: "In the rain.", width: 832, height: 1216 };
+    r.mock.emit("generation.progress", {
+      jobId: "stream:recycle", chatId: "chat-1", messageKey: "illustration:recycled@0", attemptKind: "automatic",
+      status: "running", phase: "streaming-preview", progress: { label: "Live" }, requestedCount: 1,
+      completedSlots: 1, failedSlots: 0, canRetry: false, canRestart: false, previews: [preview], suppressNativeAssets: true,
+    });
+    const selector = "[data-ii-preview] img";
+    const img = await until(() => row.querySelector(selector));
+    row.querySelector("[data-ii-preview]")!.replaceChildren();
+    await until(() => row.querySelector(selector) === img);
+    img.remove();
+    await until(() => row.querySelector(selector) === img);
+    img.setAttribute("src", "/api/v1/images/native");
+    await until(() => row.querySelector(selector)?.getAttribute("src")?.endsWith("/tram"));
+    row.innerHTML = '<div data-message-streaming="true"><p>New heading</p><div class="asset-container asset-scene" style="height:300px"></div><p>Formatted.</p></div>';
+    await until(() => row.querySelector(selector) === img);
+    expect(row.querySelectorAll(selector)).toHaveLength(1);
+    expect(img.closest("[data-ii-preview]")?.previousElementSibling?.textContent).toBe("New heading");
+    expect(doc.defaultView!.getComputedStyle(row.querySelector(".asset-scene")!).display).toBe("none");
+  });
+
+  test("stream handoff merges incremental arrivals, preserves updated swipes and clears real failures", async () => {
+    const r = rig();
+    await r.app.init();
+    const row = doc.createElement("article");
+    row.dataset.messageId = "handoff";
+    row.dataset.part = "streaming";
+    row.innerHTML = '<div data-message-streaming="true"><p>First.</p><p>Second.</p><p>Third.</p></div>';
+    doc.body.appendChild(row);
+    const target = { chatId: "chat-1", messageKey: "illustration:handoff@0" };
+    const first = { slotId: "first", slotIndex: 0, before: "First.", after: "Second.", width: 700, height: 920, imageId: "one" };
+    const next = { ...first, slotId: "second", slotIndex: 1, before: "Second.", after: "Third.", imageId: "two" };
+    const send = (jobId: string, previews: typeof first[]) => r.mock.emit("generation.progress", {
+      ...target, jobId, attemptKind: "automatic", status: "running", phase: "generating", progress: { label: "Live" },
+      requestedCount: 2, completedSlots: previews.length, failedSlots: 0, canRetry: false, canRestart: false, previews,
+    });
+    const images = () => row.querySelectorAll("[data-ii-preview] img");
+    send("stream:first", [first]);
+    const img = await until(() => images()[0]);
+    r.mock.emit("generation.finished", { ...target, jobId: "stream:first", result: "completed" });
+    await until(() => r.app.isFinishedJob("stream:first"));
+    expect(r.chat.runtime.finished.some(f => f.jobId === "stream:first")).toBe(false);
+    r.host.emitHostEvent("MESSAGE_SWIPED", { action: "updated", message: { id: "handoff", swipe_id: 0 } });
+    r.chat.reconcileNow();
+    expect(images()[0] === img).toBe(true);
+    send("final:first", []);
+    send("final:first", [next]);
+    await until(() => images().length === 2);
+    expect(images()[0] === img).toBe(true);
+    r.mock.emit("generation.finished", { ...target, jobId: "final:first", result: "cancelled" });
+    await until(() => images().length === 0);
+    send("stream:second", [first]);
+    await until(() => images().length === 1);
+    r.mock.emit("generation.finished", { ...target, jobId: "stream:second", result: "completed" });
+    await until(() => r.app.isFinishedJob("stream:second"));
+    r.mock.emit("generation.finished", { ...target, jobId: "final:declined", result: "failed" });
+    await until(() => images().length === 0);
+  });
+
   test("restores native assets on cancellation and leaves Show alone", async () => {
     const r = rig();
     await r.app.init();
@@ -308,6 +377,38 @@ describe("chat side (DOM, dev mock)", () => {
     reading();
     saved();
     expect(scroller.scrollTop).toBe(390);
+  });
+
+  test("the host can adopt a preview by URL without losing the zoomable saved image", () => {
+    const layer = createPreviewLayer((target, where) =>
+      target.insertAdjacentElement(where, doc.createElement("div"))!, el => el.remove());
+    const bubble = doc.createElement("article");
+    doc.body.appendChild(bubble);
+    bubble.innerHTML = "<p>Midday on the quay.</p>";
+    const p = { slotId: "slot", slotIndex: 0, before: "Midday on the quay.", after: "", width: 768, height: 1024, imageId: "quay" };
+    const job = { jobId: "stream:test", chatId: "c", messageKey: "illustration:m@0", attemptKind: "automatic" as const, previews: [p] };
+    try {
+      layer.sync([{ bubble, blocks: [], job }], 70);
+      const img = bubble.querySelector("img")!;
+      Object.defineProperties(img, { naturalWidth: { value: p.width }, complete: { value: true } });
+      bubble.insertAdjacentHTML("beforeend", renderIllustrationBlock({
+        ...p, ...job, messageId: "m", swipeId: 0, revisionId: "r", entryId: "e", assetName: "quay",
+        imageIndex: 0, entryIndex: 1, entryCount: 1, widthPercent: 70, canRegenerate: true,
+      }));
+      // reconcileMessageHtml pools img elements by src across the entire reply.
+      const block = bakedBlocks(bubble)[0]!;
+      block.image!.replaceWith(img);
+      layer.sync([{ bubble, blocks: bakedBlocks(bubble), job }], 70);
+      expect(bubble.querySelector("[data-ii-preview]")).toBeNull();
+      expect(block.frame.querySelector("img")).toBe(img);
+      const hit = findBakedImage({ target: img } as unknown as Event);
+      expect(hit?.attrs.entryId).toBe("e");
+      layer.destroy();
+      expect(block.frame.querySelector("img")).toBe(img);
+    } finally {
+      layer.destroy();
+      bubble.remove();
+    }
   });
 
   test("a preview below an older message cannot drag the reader down on a late virtual resize", async () => {

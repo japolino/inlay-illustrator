@@ -100,6 +100,123 @@ async function setup(count = 2, delayedStart = false, uniform = false, visibilit
 }
 
 describe("Simultaneous illustrations in the Lumiverse event order", () => {
+  for (const targetKnown of [false, true]) {
+    test("keep the first result when the final message ID arrives " + (targetKnown ? "before" : "after") + " the preview", async () => {
+      const h = await setup(1);
+      try {
+        if (targetKnown) await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+        await h.stream(h.part(0) + "\n\n" + paragraphs.slice(1).join("\n\n"));
+        await waitFor(() => h.latest()?.completedSlots === 1);
+        const initial = h.latest()!.previews![0]!;
+        const baked = await h.settle();
+        expect(baked).toContain(initial.imageId!);
+        expect(h.fx.imageRequests).toHaveLength(1);
+        const handoff = h.snapshots().filter(s => s.jobId.startsWith("stream:")).at(-1)!;
+        expect(handoff.messageKey).toBe("illustration:m1@0");
+        expect(handoff.previews![0]!.slotId).toBe("illustration:m1@0:slot:0");
+      } finally { h.dispose(); }
+    });
+  }
+  for (const edit of ["card", "prose", "removed line", "split paragraph", "slot replacement"] as const) {
+    test("a late message rewrite during Simultaneous commit: " + edit, async () => {
+      const h = await setup(2, false, false, "hidden");
+      try {
+        const asset = '<img src="alice_smile|hall|sparkles">';
+        const reply = h.part(0) + h.part(1) + "\n\n" + paragraphs.slice(2).join("\n\n");
+        const changed = edit === "card"
+          ? reply.replace(paragraphs[1]!, asset + "\n\n" + paragraphs[1]!) + "★■\n\n\n\n<!--[SEED|fixture-123]-->"
+          : edit === "prose" ? reply + "\n\nA new sentence."
+          : edit === "removed line" ? reply.replace(paragraphs[0]!, "")
+          : edit === "split paragraph" ? reply.replace(paragraphs[0]!, paragraphs[0]!.replace(" ", "\n\n"))
+          : reply.replace(paragraphs[0]!, "Someone else arrived.");
+        await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+        await h.stream(reply);
+        await waitFor(() => h.latest()?.completedSlots === 2);
+        h.fx.setMessages([question, { id: "m1", content: reply }]);
+        const events = h.fx.services.events;
+        const emit = events.emit.bind(events);
+        let rewritten = false;
+        events.emit = (name, value) => {
+          emit(name, value);
+          const job = value as GenerationJobSnapshot;
+          if (!rewritten && name === "generation.progress" && !job.jobId.startsWith("stream:") && job.phase === "generating") {
+            rewritten = true;
+            h.fx.setMessages([question, { id: "m1", content: changed }]);
+          }
+        };
+        await h.pipeline.handleGenerationEnded({ ...start, messageId: "m1", content: reply });
+        const result = () => finished(h.fx).find(f => !f.jobId.startsWith("stream:"));
+        await waitFor(() => !!result());
+        expect(rewritten).toBe(true);
+        expect(result()?.result).toBe(edit === "card" ? "completed" : "cancelled");
+        const baked = h.fx.message("m1").content;
+        if (edit !== "card") {
+          expect(baked).toBe(changed);
+          return;
+        }
+        expect(baked).toContain("fake-image-1");
+        expect(baked).toContain("fake-image-2");
+        expect(baked).not.toContain(asset);
+        expect(cleanMessageContent(baked)).toBe(cleanMessageContent(changed));
+        expect(h.fx.imageRequests).toHaveLength(2);
+        expect(h.fx.deletedImageIds).toEqual([]);
+      } finally { h.dispose(); }
+    });
+  }
+
+  for (const visibility of ["hidden", "shown"] as const) {
+    test("a card publishes late after Inlay, without resurrecting edited prose: " + visibility, async () => {
+      const h = await setup(1, false, false, visibility);
+      try {
+        await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+        const reply = h.part(0) + "\n\n" + paragraphs.slice(1).join("\n\n");
+        await h.stream(reply);
+        await waitFor(() => h.latest()?.completedSlots === 1);
+        const first = await h.settle();
+        const edit = async (content: string) => {
+          const message = { id: "m1", content, swipe_id: 0 };
+          h.fx.setMessages([question, message]);
+          await h.pipeline.handleHostEvent("MESSAGE_EDITED", { chatId: CHAT_ID, message });
+          return h.fx.message("m1").content;
+        };
+        const tag = '<img src="alice_smile|platform|None">';
+        const late = reply.replace(paragraphs[1]!, tag + "\n\n" + paragraphs[1]!) + "★■\n\n<!--[SEED|123]-->";
+        // The frontend may ask for the row while the edit is still queued.
+        h.fx.setMessages([question, { id: "m1", content: late }]);
+        const pending = (await h.pipeline.getMessageStates(CHAT_ID, ["m1"])).messages[0]!;
+        expect(pending.slots[0]!.placement?.before).toBe(paragraphs[0]!);
+        expect(!!pending.suppressNativeAssets).toBe(visibility === "hidden");
+        const restored = await edit(late);
+        expect(first).toContain("fake-image-1");
+        expect(restored.match(/data-inlay-illustrator="true"/gu)).toHaveLength(1);
+        expect(restored.includes(tag)).toBe(visibility === "shown");
+        expect(cleanMessageContent(restored)).toBe(cleanMessageContent(late));
+        const state = (await h.pipeline.getMessageStates(CHAT_ID, ["m1"])).messages[0]!;
+        expect(!!state.suppressNativeAssets).toBe(visibility === "hidden");
+        expect(state.slots[0]!.placement?.before).toBe(paragraphs[0]!);
+        expect(await edit(restored)).toBe(restored);
+        const newer = late.replace("123", "124");
+        const stale = { id: "m1", content: newer, swipe_id: 0 };
+        // A late edit notification belongs to a different snapshot. Even a
+        // compatible scene must not be written over a newer manual edit.
+        h.fx.setMessages([question, { ...stale, content: late }]);
+        await h.pipeline.handleHostEvent("SWIPE_EDITED", { chatId: CHAT_ID, message: stale });
+        expect(h.fx.message("m1").content).toBe(late);
+        expect(await edit(newer)).toContain("fake-image-1");
+        // The user removes a picture manually. Later edits must not put it back.
+        expect(await edit(newer)).toBe(newer);
+        expect(await edit(late)).toBe(late);
+        const removed = (await h.pipeline.getMessageStates(CHAT_ID, ["m1"])).messages[0]!;
+        expect(removed.slots[0]!.placement).toBeUndefined();
+        expect(removed.suppressNativeAssets).toBeUndefined();
+        const other = late.replace(paragraphs[0]!, "Another story.");
+        expect(await edit(other)).toBe(other);
+        expect(await edit(late.replace("123", "124"))).toBe(late.replace("123", "124"));
+        expect(h.fx.imageRequests).toHaveLength(1);
+      } finally { h.dispose(); }
+    });
+  }
+
   for (const visibility of ["hidden", "shown"] as const) {
     test("Risu images follow the card setting from waiting through bake: " + visibility, async () => {
       const h = await setup(1, false, false, visibility);

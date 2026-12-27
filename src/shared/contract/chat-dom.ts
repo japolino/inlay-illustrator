@@ -370,6 +370,8 @@ export interface ChatSlotEntryUi {
   createdAt: number;
 }
 export interface ChatSlotUi {
+  /** Present only when the active swipe still contains this exact saved entry. */
+  placement?: { before: string; after: string };
   slotId: string;
   slotIndex: number;
   /** Entries in history order (oldest first, AM `compareHistoryEntries`). */
@@ -390,6 +392,8 @@ export interface ChatRevisionUi {
   createdAt: number;
 }
 export interface ChatMessageUiState {
+  /** The stored illustration projection hides native card assets. */
+  suppressNativeAssets?: boolean;
   chatId: string;
   /** Lumiverse message id + swipe; `messageKey` = `illustration:<messageId>@<swipeIndex>`. */
   messageId: string;

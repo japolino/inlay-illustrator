@@ -47,7 +47,10 @@ export function bakedBlocks(root: ParentNode): BakedBlock[] {
     const attrs = readIllustrationAttributes((name) => block.getAttribute(name));
     if (!attrs) return;
     const frame = block.querySelector(FRAME_SELECTOR) ?? block;
-    out.push({ block, frame, image: block.querySelector("img"), attrs });
+    // An undecoded or missing host image can have a temporary preview
+    // over it. Never mistake our overlay for the saved image.
+    const image = [...frame.querySelectorAll("img")].find(img => !img.closest("[data-ii-preview]")) ?? null;
+    out.push({ block, frame, image, attrs });
   });
   return out;
 }

@@ -88,6 +88,9 @@ export class ChatRuntimeStore {
       ...(known?.retryErrors?.length ? { retryErrors: known.retryErrors } : {}),
       finishedAt: Date.now()
     };
+    // Closing the ephemeral stream just hands its images to the final
+    // job. Only the latter can report that the message was saved.
+    if (entry.jobId.startsWith("stream:") && entry.result === "completed") return entry;
     this.finished = [...this.finished.filter((f) => f.jobId !== entry.jobId), entry].slice(-MAX_FINISHED);
     this.dismissed.delete(`generation:${entry.jobId}`);
     this.emit();

@@ -241,6 +241,8 @@ export type SettleReplyResult =
   | { status: "error"; error: RpcError }
   | {
       status: "settled";
+      /** Prose used to align the final plans, before any late card callbacks. */
+      source: string;
       scopeKey: string;
       chatArt?: ChatArt;
       analysis: { raw: unknown; snapshot: unknown };
@@ -1329,18 +1331,38 @@ export function createChatAnalysisManager(deps: {
         activeBatch = undefined;
       }
 
+      // A staged reply may have had no message ID, or the host may have
+      // moved paragraph boundaries. Use the same alignment for visible
+      // previews as the batch uses when committing its finished images.
+      const frames = [...turn.previewFrames.values()];
+      const previewFrames = frames.map(frame => {
+        const moved = aligned?.moves.get("slot:" + frame.slotId) ??
+          aligned?.moves.get("slot:" + planKey + ":slot:" + frame.slotIndex);
+        const slot = moved ? slots.find(s => "slot:" + s.slotId === moved) : slots[frame.slotIndex];
+        if (!slot || slot.slotId === frame.slotId) return frame;
+        return { ...frame, slotId: slot.slotId, slotIndex: slot.index,
+          before: slot.beforeText.slice(-120), after: slot.afterText.slice(0, 120) };
+      });
+      if (previewFrames.length && (turn.messageId !== input.messageId || previewFrames.some((p, i) => p !== frames[i]))) {
+        callbacks?.onPreviewProgress?.({
+          ...turn, messageId: input.messageId, swipeIndex: input.swipeIndex,
+          previewFrames: new Map(previewFrames.map(frame => [frame.slotId, frame])),
+        });
+      }
+
       const finalRaw = continuation
         ? { ...raw, illustrations: filterContinuationIllustrations(raw.illustrations, continuation) }
         : raw;
 
       return {
         status: "settled",
+        source: cleanReply,
         scopeKey: `stream:${turn.generationId}`,
         chatArt: turn.chatArt,
         analysis: { raw: finalRaw, snapshot: turn.contract.snapshot },
         ...(activeBatch ? { batch: activeBatch } : {}),
         previewImageIds: turn.previewImageIds,
-        previewFrames: [...turn.previewFrames.values()].sort((a, b) => a.slotIndex - b.slotIndex),
+        previewFrames: previewFrames.sort((a, b) => a.slotIndex - b.slotIndex),
         detectors: turn.detectors,
         slots,
         analysisConfig: turn.analysisConfig,
