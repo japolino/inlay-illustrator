@@ -43,7 +43,6 @@ import {
   buildSlotAnchors,
   buildV5ChatAnalysisContract,
   ChatAnalysisParseError,
-  extractChatAnalysisBlocks,
   filterContinuationIllustrations,
   getLatestContinuityCheckpointSnapshot,
   parseChatAnalysisSlots,
@@ -63,6 +62,8 @@ import {
   type V5ResolvedAnalysis,
   type V5RuleRuntime,
 } from "../../engine/index.js";
+import { extractSimultaneousSlots } from "../../engine/v5/chat-analysis.js";
+import { CHAT_ANALYSIS_HIDE_REGEX, crossesSlotBoundary } from "./slot-boundaries.js";
 import type { ContinuityChatStore } from "../../engine/continuity/index.js";
 import type { IllustrationSlot, NativeAssetDetector } from "../../engine/text/index.js";
 import { BUNDLED_COMFY_WORKFLOW_PROFILE } from "../../engine/compose/index.js";
@@ -104,14 +105,7 @@ type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
 const str = (v: unknown): string => (v == null ? "" : String(v).trim());
 
-/**
- * Display-only regex installed in `spindle.regex_scripts` (`target: "display"`, `placement: ["ai_output"]`).
- * Hides complete `[[AM-SLOT]]`/`[[AM-SETUP]]`/`[[AM-V5:...]]` blocks, unclosed streaming blocks, and partial
- * `[[AM-...` openers at the tail of an in-flight stream so raw JSON never flashes on screen.
- */
-export const CHAT_ANALYSIS_HIDE_REGEX =
-  String.raw`(?:^|\r?\n)[ \t]*(?:\[\[AM[-_](?:SLOT|SETUP)(?:\]\]|:)[\s\S]*?(?:\[\[\/AM[-_](?:SLOT|SETUP)\]\]|$)|\[\[AM-V5:[\s\S]*?(?:\[\[\/AM-V5\]\]|$)|\[\[(?:A(?:M(?:[-_](?:S(?:L(?:O(?:T(?:\]?)?)?)?|E(?:T(?:U(?:P(?:\]?)?)?)?)?)?|V(?:5(?::?)?)?)?)?)?)?$)`;
-
+export { CHAT_ANALYSIS_HIDE_REGEX };
 export const CHAT_ANALYSIS_REGEX_SCRIPT_ID = "inlay_illustrator_hide_am_slot";
 const CHAT_ANALYSIS_REGEX_FOLDER = "Inlay Illustrator";
 const CHAT_ANALYSIS_REGEX_VERSION = "0.9.94";
@@ -241,6 +235,7 @@ export type SettleReplyResult =
   | { status: "error"; error: RpcError }
   | {
       status: "settled";
+      generationId: string;
       /** Prose used to align the final plans, before any late card callbacks. */
       source: string;
       scopeKey: string;
@@ -1196,12 +1191,15 @@ export function createChatAnalysisManager(deps: {
           // Don't join two noncontiguous JSON fragments. The saved reply is authoritative.
           turn.streamGap = true;
           turn.chatArt?.early?.cancel();
+          if (!turn.progress) callbacks?.onWaitingChat?.(turn);
           return;
         }
         const chunk = payload.token.slice(overlap);
         if (!chunk) return;
-        const tail = turn.streamText.slice(-20) + chunk;
+        const first = !turn.streamText;
+        const tail = turn.streamText.slice(-64) + chunk;
         turn.streamText += chunk;
+        if (first) callbacks?.onWaitingChat?.(turn);
         if (turn.chatArt?.early) {
           const id = str(payload.targetMessageId) || str(payload.messageId);
           const swipe = payload.targetSwipeId ?? payload.swipeId;
@@ -1210,9 +1208,9 @@ export function createChatAnalysisManager(deps: {
             turn.chatArt.early.cancel();
           } else turn.chatArt.early.consider(services, turn, tail, () => !disposed && turns.get(generationId) === turn);
         }
-        // Avoid parsing a growing chapter on every token. Include split closing markers.
-        if (!/\[\[\/AM[-_](?:SLOT|SETUP|V5)\]\]/i.test(tail)) return;
-        const extracted = extractChatAnalysisBlocks(turn.streamText);
+        // Do not reparse a growing chapter on every token.
+        if (!crossesSlotBoundary(tail, chunk)) return;
+        const extracted = extractSimultaneousSlots(turn.streamText, turn.countPolicy.max, true);
         if (extracted.blocks.length > (turn.projection?.blocks.length ?? 0)) {
           turn.projection = extracted;
           schedulePreview(turn);
@@ -1221,12 +1219,18 @@ export function createChatAnalysisManager(deps: {
     },
 
     async settleReply(input) {
+      const hit = findTurn(input.chatId, input.generationId);
+      // With no generation ID, a late end for another message must not
+      // cancel the current turn or consume its pending start.
+      if (!input.generationId && hit?.[1].messageId &&
+          (hit[1].messageId !== input.messageId || hit[1].swipeIndex !== input.swipeIndex)) {
+        return { status: "discarded" };
+      }
       const start = starts.get(input.chatId);
       if (start && (!input.generationId || start.id === input.generationId)) {
         starts.delete(input.chatId);
         if (start.discarded || start.background) return { status: "discarded" };
       }
-      const hit = findTurn(input.chatId, input.generationId);
       if (!hit) return { status: "not-active" };
       const [turnKey, turn] = hit;
       if (turn.messageId && (turn.messageId !== input.messageId || turn.swipeIndex !== input.swipeIndex)) {
@@ -1251,8 +1255,8 @@ export function createChatAnalysisManager(deps: {
 
       // Prefer the entire persisted reply, including any last block missed by the stream.
       // Remove baked pictures before computing positions. Only the stream needs its old prefix back.
-      const saved = extractChatAnalysisBlocks(previous ? cleanInlayText(input.content) : input.content);
-      const streamed = turn.streamGap ? undefined : extractChatAnalysisBlocks(turn.streamText);
+      const saved = extractSimultaneousSlots(previous ? cleanInlayText(input.content) : input.content, turn.countPolicy.max, false);
+      const streamed = turn.streamGap ? undefined : extractSimultaneousSlots(turn.streamText, turn.countPolicy.max, true);
       const extraction = !saved.blocks.length && streamed?.blocks.length ? withPreviousText(streamed, previous) : saved;
       if (!extraction.blocks.length) {
         if (previous?.occupied.size) return discard();
@@ -1356,6 +1360,7 @@ export function createChatAnalysisManager(deps: {
 
       return {
         status: "settled",
+        generationId: turn.generationId,
         source: cleanReply,
         scopeKey: `stream:${turn.generationId}`,
         chatArt: turn.chatArt,

@@ -100,6 +100,90 @@ async function setup(count = 2, delayedStart = false, uniform = false, visibilit
 }
 
 describe("Simultaneous illustrations in the Lumiverse event order", () => {
+  test("two complete scenes without closing markers stream once each and keep the intervening prose", async () => {
+    const h = await setup(2);
+    try {
+      await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+      const open = (n: number) => h.block(n).replace("[[AM-SLOT]]", "[[AM-SLOT]]\n").replace("[[/AM-SLOT]]", "");
+      await h.stream(paragraphs[0]! + "\n\n" + open(0));
+      expect(h.latest()?.progress.label).toBe("Receiving reply");
+      expect(h.fx.imageRequests).toHaveLength(0);
+      await h.stream("\n");
+      expect(h.fx.imageRequests).toHaveLength(0);
+      await h.stream(paragraphs[1]!.slice(0, 1), 6);
+      await waitFor(() => h.latest()?.completedSlots === 1);
+      const first = h.latest()!.previews![0]!.imageId!;
+      await h.stream(paragraphs[1]!.slice(1) + "\n\n" + open(1) + "\n" + paragraphs[2]!);
+      await waitFor(() => h.latest()?.completedSlots === 2);
+      const ids = h.latest()!.previews!.map(p => p.imageId!);
+      expect(ids[0]).toBe(first);
+      expect(new Set(ids).size).toBe(2);
+      const saved = await h.settle();
+      expect(saved).not.toContain("[[AM-");
+      expect(cleanMessageContent(saved)).toBe(paragraphs.slice(0, 3).join("\n\n"));
+      for (const id of ids) expect(saved).toContain(id);
+      expect(h.fx.deletedImageIds).toHaveLength(0);
+      expect(h.fx.imageRequests).toHaveLength(2);
+      expect(finished(h.fx).filter(e => e.jobId.startsWith("stream:"))).toHaveLength(1);
+    } finally { h.dispose(); }
+  });
+
+  test("a split closer and an unclosed final scene settle without a speculative duplicate", async () => {
+    const h = await setup(2);
+    try {
+      await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+      const wait = h.part(0).replace("[[/AM-SLOT]]", "") + "\r\n";
+      await h.stream(wait);
+      for (const c of "[[/AM-SLOT]") await h.stream(c);
+      expect(h.fx.imageRequests).toHaveLength(0);
+      await h.stream("]");
+      await waitFor(() => h.latest()?.completedSlots === 1);
+      await h.stream(h.part(1).replace("[[/AM-SLOT]]", ""));
+      expect(h.fx.imageRequests).toHaveLength(1);
+      const saved = await h.settle();
+      expect(saved).toContain("fake-image-1");
+      expect(saved).toContain("fake-image-2");
+      expect(h.fx.imageRequests).toHaveLength(2);
+      expect(h.fx.deletedImageIds).toHaveLength(0);
+    } finally { h.dispose(); }
+  });
+
+  test("a delivery gap waits for intact stored scene data and settles the waiting job", async () => {
+    const h = await setup(1);
+    try {
+      await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+      const text = h.part(0).replace("[[/AM-SLOT]]", "") + "\n" + paragraphs[1];
+      await h.stream(text.slice(0, 140));
+      await h.pipeline.handleHostEvent("STREAM_TOKEN_RECEIVED", { ...start, token: text.slice(160), seq: 3, offset: 160 });
+      expect(h.latest()?.progress.label).toBe("Waiting for saved reply");
+      expect(h.fx.imageRequests).toHaveLength(0);
+      const saved = await h.settle(text);
+      expect(saved).toContain("fake-image-1");
+      expect(saved).toContain(paragraphs[1]!);
+      expect(h.fx.imageRequests).toHaveLength(1);
+      expect(finished(h.fx).some(e => e.jobId.startsWith("stream:"))).toBe(true);
+    } finally { h.dispose(); }
+  });
+
+  test("a matching terminal event without a generation ID cannot leave a waiting stream in the active jobs", async () => {
+    const h = await setup(1);
+    try {
+      await h.pipeline.handleHostEvent("GENERATION_IN_PROGRESS", target);
+      expect(h.pipeline.listActive(CHAT_ID).some(job => job.phase === "waiting-chat")).toBe(true);
+      const content = h.part(0) + "\n" + paragraphs[1];
+      h.fx.setMessages([question, { id: "older", content }, { id: "m1", content: "" }]);
+      await h.pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "older", generationType: "normal", content });
+      expect(h.pipeline.listActive(CHAT_ID).map(job => job.jobId)).toContain("stream:live-1");
+      expect(h.fx.imageRequests).toHaveLength(0);
+      h.fx.setMessages([question, { id: "m1", content }]);
+      await h.pipeline.handleGenerationEnded({ chatId: CHAT_ID, messageId: "m1", generationType: "normal", content });
+      await waitFor(() => finished(h.fx).some(job => !job.jobId.startsWith("stream:")));
+      expect(h.pipeline.listActive(CHAT_ID).map(job => job.jobId)).not.toContain("stream:live-1");
+      expect(finished(h.fx).filter(job => job.jobId === "stream:live-1")).toHaveLength(1);
+      expect(h.fx.imageRequests).toHaveLength(1);
+    } finally { h.dispose(); }
+  });
+
   for (const targetKnown of [false, true]) {
     test("keep the first result when the final message ID arrives " + (targetKnown ? "before" : "after") + " the preview", async () => {
       const h = await setup(1);

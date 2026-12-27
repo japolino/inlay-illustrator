@@ -7,6 +7,7 @@ import {
   recoverV5ChatAnalysis as coreRecoverV5ChatAnalysis,
   renderV5ChatAnalysisPrompt as coreRenderV5ChatAnalysisPrompt,
   extractChatAnalysisBlocks as coreExtractChatAnalysisBlocks,
+  R4t as scanChatAnalysisBlock,
   stripChatAnalysisBlocks as coreStripChatAnalysisBlocks,
   stripChatAnalysisPromptMessages as coreStripChatAnalysisPromptMessages,
   parseChatAnalysisSlots as coreParseChatAnalysisSlots,
@@ -43,6 +44,7 @@ export interface ChatAnalysisExtraction {
   body: string;
   blocks: ChatAnalysisExtractedBlock[];
   hadBlocks: boolean;
+  incomplete?: number;
 }
 
 export interface ChatAnalysisParsedBlock {
@@ -147,6 +149,48 @@ export function renderV5ChatAnalysisPrompt(contract: ChatAnalysisContract): Chat
 /** Extract `[[AM-SLOT]]...[[/AM-SLOT]]` (and legacy `[[AM-V5:...]]`) blocks from raw chat output (`ZK_94`). */
 export function extractChatAnalysisBlocks(text: string): ChatAnalysisExtraction {
   return (coreExtractChatAnalysisBlocks as AnyFn)(String(text ?? "")) as ChatAnalysisExtraction;
+}
+
+/**
+ * Some replies end a scene with a newline instead of the AM closing tag.
+ * Use Asset Maid's string-aware scanner and insert a delimiter only into
+ * the parser input. The raw chat and prompt are never rewritten here.
+ */
+export function extractSimultaneousSlots(text: string, maxScenes: number, streaming: boolean): ChatAnalysisExtraction {
+  const original = extractChatAnalysisBlocks(text);
+  if (!original.incomplete || text.length > 1_000_000 || !Number.isSafeInteger(maxScenes) || maxScenes < 1) return original;
+  const marker = /^[ \t]*\[\[AM[-_]SLOT\]\]/gimu;
+  const parts: string[] = [];
+  let cursor = 0;
+  let count = 0;
+  for (let match = marker.exec(text); match; match = marker.exec(text)) {
+    if (++count > maxScenes) break;
+    const start = marker.lastIndex;
+    const { close, objectEnd, limit } = scanChatAnalysisBlock(text, start);
+    marker.lastIndex = limit;
+    if (close >= 0 || objectEnd <= start || objectEnd > limit) continue;
+    // Skip code examples and wait for the next line to actually begin.
+    // A split delimiter, a dangling JSON suffix or a mere pause is not prose.
+    const rest = text.slice(objectEnd, limit);
+    if (!/^[ \t]*(?:\r?\n|$)/u.test(rest)) continue;
+    const next = rest.trimStart();
+    if ((!next && streaming && limit === text.length) || /^[,}\]]|^\[(?:$|\[)|^(?:\x60{3}|~~~)/u.test(next)) continue;
+    if ((text.slice(0, match.index).match(/^[ \t]*(?:\x60{3}|~~~)/gmu)?.length ?? 0) % 2) continue;
+    try {
+      const scene = JSON.parse(text.slice(start, objectEnd))?.illustrations;
+      if (!Array.isArray(scene) || scene.length !== 1 || !scene[0]?.frame_placement ||
+          typeof scene[0].frame_placement !== "object" || Array.isArray(scene[0].frame_placement)) continue;
+    } catch {
+      continue;
+    }
+    parts.push(text.slice(cursor, objectEnd), "[[/AM-SLOT]]");
+    cursor = objectEnd;
+  }
+  if (!parts.length) return original;
+  // Reuse the standard placement checks, duplicate-key detection and
+  // contract validation. Never accept a repair that changes the story.
+  const recovered = extractChatAnalysisBlocks(parts.join("") + text.slice(cursor));
+  return recovered.body === original.body ? recovered : original;
 }
 
 /** Strip inline `[[AM-SLOT]]` / `[[AM-SETUP]]` / `[[AM-V5:...]]` blocks from text (`eF_94`). */

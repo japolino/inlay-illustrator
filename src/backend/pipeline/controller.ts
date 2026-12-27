@@ -594,7 +594,11 @@ export function createChatPipelineController(services: BackendServices, engine: 
     const ranged = turn.countPolicy.mode === "range";
     const progress = turn.progress
       ? streamingPreviewProgress(turn.progress, ranged)
-      : phaseProgress("waiting-chat");
+      : turn.streamGap
+        ? { label: "Waiting for saved reply", labelKo: "저장된 응답 대기", fraction: 0.04 }
+        : turn.streamText
+          ? { label: "Receiving reply", labelKo: "응답 수신 중", fraction: 0.04 }
+          : phaseProgress("waiting-chat");
     const previews = [...turn.previewFrames.values()].sort((a, b) => a.slotIndex - b.slotIndex);
     return {
       jobId,
@@ -1929,7 +1933,10 @@ export function createChatPipelineController(services: BackendServices, engine: 
         generationType: genType,
       });
       if (settled.status === "discarded") return;
-      if (generationId) clearStreamingJob(generationId, "completed");
+      // Older hosts can omit the ID on ENDED. Retire the exact turn
+      // selected under the message and swipe checks in settleReply.
+      const streamId = settled.status === "settled" ? settled.generationId : generationId;
+      if (streamId) clearStreamingJob(streamId, "completed");
 
       if (settings.illustrationSource === "chat") {
         if (settled.status === "settled") {

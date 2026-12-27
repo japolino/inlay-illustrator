@@ -53854,6 +53854,7 @@ __export(exports_v5, {
   fnv1a64V5: () => fnv1a64V5,
   finalizeV5ProviderPrompt: () => finalizeV5ProviderPrompt,
   filterContinuationIllustrations: () => filterContinuationIllustrations2,
+  extractSimultaneousSlots: () => extractSimultaneousSlots,
   extractChatAnalysisBlocks: () => extractChatAnalysisBlocks2,
   exportPresetDocument: () => exportPresetDocument,
   expandExportSelection: () => expandExportSelection,
@@ -54304,6 +54305,45 @@ function renderV5ChatAnalysisPrompt2(contract2) {
 }
 function extractChatAnalysisBlocks2(text4) {
   return extractChatAnalysisBlocks(String(text4 ?? ""));
+}
+function extractSimultaneousSlots(text4, maxScenes, streaming) {
+  const original = extractChatAnalysisBlocks2(text4);
+  if (!original.incomplete || text4.length > 1e6 || !Number.isSafeInteger(maxScenes) || maxScenes < 1)
+    return original;
+  const marker = /^[ \t]*\[\[AM[-_]SLOT\]\]/gimu;
+  const parts = [];
+  let cursor = 0;
+  let count = 0;
+  for (let match = marker.exec(text4);match; match = marker.exec(text4)) {
+    if (++count > maxScenes)
+      break;
+    const start = marker.lastIndex;
+    const { close, objectEnd, limit } = R4t(text4, start);
+    marker.lastIndex = limit;
+    if (close >= 0 || objectEnd <= start || objectEnd > limit)
+      continue;
+    const rest = text4.slice(objectEnd, limit);
+    if (!/^[ \t]*(?:\r?\n|$)/u.test(rest))
+      continue;
+    const next = rest.trimStart();
+    if (!next && streaming && limit === text4.length || /^[,}\]]|^\[(?:$|\[)|^(?:\x60{3}|~~~)/u.test(next))
+      continue;
+    if ((text4.slice(0, match.index).match(/^[ \t]*(?:\x60{3}|~~~)/gmu)?.length ?? 0) % 2)
+      continue;
+    try {
+      const scene = JSON.parse(text4.slice(start, objectEnd))?.illustrations;
+      if (!Array.isArray(scene) || scene.length !== 1 || !scene[0]?.frame_placement || typeof scene[0].frame_placement !== "object" || Array.isArray(scene[0].frame_placement))
+        continue;
+    } catch {
+      continue;
+    }
+    parts.push(text4.slice(cursor, objectEnd), "[[/AM-SLOT]]");
+    cursor = objectEnd;
+  }
+  if (!parts.length)
+    return original;
+  const recovered = extractChatAnalysisBlocks2(parts.join("") + text4.slice(cursor));
+  return recovered.body === original.body ? recovered : original;
 }
 function stripChatAnalysisBlocks2(text4) {
   return stripChatAnalysisBlocks(String(text4 ?? ""));
@@ -63632,6 +63672,34 @@ class HostGenerationTracker {
   }
 }
 
+// src/backend/pipeline/slot-boundaries.ts
+var opening = String.raw`\[\[AM[-_](?:(?:SLOT|SETUP)(?:\]\]|:)|V5:)`;
+var closing = String.raw`\[\[\/AM[-_](?:SLOT|SETUP|V5)\]\]`;
+var suffixes = ["SLOT]]", "SETUP]]", "V5:", "V5]]"].flatMap((name) => Array.from(name, (_, i) => name.slice(0, i).replace(/\]/g, "\\]")));
+var partial = "\\[\\[/?(?:|A|AM|AM[-_](?:" + [...new Set(suffixes)].join("|") + "))$";
+var stringBody = String.raw`(?:[^"\\\r\n]|\\[^\r\n])*`;
+var atom = '[^{}"]|"' + stringBody + '"';
+var object3 = "\\{(?:" + atom + ")*\\}";
+for (let level = 1;level < 12; level++)
+  object3 = "\\{(?:" + atom + "|" + object3 + ")*\\}";
+var compact = String.raw`[ \t]*(?:\r?\n[ \t]*)?\{[^\r\n]*\}[ \t]*(?:${closing}(?=[ \t]*(?:\r?\n|$))|(?=\r?\n[ \t]*[^\s,}\]\[]))`;
+var complete = "[ \\t\\r\\n]*" + object3 + "(?:[ \\t\\r\\n]*(?:" + closing + "|\\[$|" + partial + ")|[ \\t]*(?=\\r?\\n|$))";
+var quotedPrefix = '"' + stringBody + String.raw`(?:"|\\?(?=\r?\n|$))`;
+var unfinished = '(?:[^"]|' + quotedPrefix + ")*?(?:" + closing + "|(?=\\r?\\n[ \\t]*" + opening + ")|$)";
+var CHAT_ANALYSIS_HIDE_REGEX = "(?:^|\\r?\\n)[ \\t]*(?:" + opening + "(?:" + compact + "|" + complete + "|" + unfinished + ")|" + partial + ")";
+function crossesSlotBoundary(tail, chunk) {
+  const start = tail.length - chunk.length;
+  const marker = /\[\[\/AM[-_](?:SLOT|SETUP|V5)\]\]/giu;
+  while (marker.exec(tail))
+    if (marker.lastIndex > start)
+      return true;
+  const boundary = /\}[ \t]*\r?\n\s*(?:[^\s,}\]\[]|\[[^\[\]\s])/gu;
+  while (boundary.exec(tail))
+    if (boundary.lastIndex > start)
+      return true;
+  return false;
+}
+
 // src/backend/pipeline/chat-budget.ts
 var fields2 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var positive = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -63690,7 +63758,6 @@ function estimateChatInput(messages) {
 // src/backend/pipeline/chat-analysis.ts
 var rec15 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var str12 = (v) => v == null ? "" : String(v).trim();
-var CHAT_ANALYSIS_HIDE_REGEX = String.raw`(?:^|\r?\n)[ \t]*(?:\[\[AM[-_](?:SLOT|SETUP)(?:\]\]|:)[\s\S]*?(?:\[\[\/AM[-_](?:SLOT|SETUP)\]\]|$)|\[\[AM-V5:[\s\S]*?(?:\[\[\/AM-V5\]\]|$)|\[\[(?:A(?:M(?:[-_](?:S(?:L(?:O(?:T(?:\]?)?)?)?|E(?:T(?:U(?:P(?:\]?)?)?)?)?)?|V(?:5(?::?)?)?)?)?)?)?$)`;
 var CHAT_ANALYSIS_REGEX_SCRIPT_ID = "inlay_illustrator_hide_am_slot";
 var CHAT_ANALYSIS_REGEX_FOLDER = "Inlay Illustrator";
 var CHAT_ANALYSIS_REGEX_VERSION = "0.9.94";
@@ -64570,13 +64637,18 @@ function createChatAnalysisManager(deps) {
         if (offset < 0 || overlap < 0 || overlap && turn.streamText.slice(offset, offset + payload.token.length) !== payload.token.slice(0, overlap)) {
           turn.streamGap = true;
           turn.chatArt?.early?.cancel();
+          if (!turn.progress)
+            callbacks?.onWaitingChat?.(turn);
           return;
         }
         const chunk = payload.token.slice(overlap);
         if (!chunk)
           return;
-        const tail = turn.streamText.slice(-20) + chunk;
+        const first = !turn.streamText;
+        const tail = turn.streamText.slice(-64) + chunk;
         turn.streamText += chunk;
+        if (first)
+          callbacks?.onWaitingChat?.(turn);
         if (turn.chatArt?.early) {
           const id = str12(payload.targetMessageId) || str12(payload.messageId);
           const swipe = payload.targetSwipeId ?? payload.swipeId;
@@ -64585,9 +64657,9 @@ function createChatAnalysisManager(deps) {
           } else
             turn.chatArt.early.consider(services2, turn, tail, () => !disposed && turns.get(generationId) === turn);
         }
-        if (!/\[\[\/AM[-_](?:SLOT|SETUP|V5)\]\]/i.test(tail))
+        if (!crossesSlotBoundary(tail, chunk))
           return;
-        const extracted = extractChatAnalysisBlocks2(turn.streamText);
+        const extracted = extractSimultaneousSlots(turn.streamText, turn.countPolicy.max, true);
         if (extracted.blocks.length > (turn.projection?.blocks.length ?? 0)) {
           turn.projection = extracted;
           schedulePreview(turn);
@@ -64595,13 +64667,16 @@ function createChatAnalysisManager(deps) {
       }
     },
     async settleReply(input) {
+      const hit = findTurn(input.chatId, input.generationId);
+      if (!input.generationId && hit?.[1].messageId && (hit[1].messageId !== input.messageId || hit[1].swipeIndex !== input.swipeIndex)) {
+        return { status: "discarded" };
+      }
       const start = starts.get(input.chatId);
       if (start && (!input.generationId || start.id === input.generationId)) {
         starts.delete(input.chatId);
         if (start.discarded || start.background)
           return { status: "discarded" };
       }
-      const hit = findTurn(input.chatId, input.generationId);
       if (!hit)
         return { status: "not-active" };
       const [turnKey, turn] = hit;
@@ -64625,8 +64700,8 @@ function createChatAnalysisManager(deps) {
       };
       if (previous && previous.historyId !== historyId)
         return discard();
-      const saved = extractChatAnalysisBlocks2(previous ? cleanInlayText(input.content) : input.content);
-      const streamed = turn.streamGap ? undefined : extractChatAnalysisBlocks2(turn.streamText);
+      const saved = extractSimultaneousSlots(previous ? cleanInlayText(input.content) : input.content, turn.countPolicy.max, false);
+      const streamed = turn.streamGap ? undefined : extractSimultaneousSlots(turn.streamText, turn.countPolicy.max, true);
       const extraction = !saved.blocks.length && streamed?.blocks.length ? withPreviousText(streamed, previous) : saved;
       if (!extraction.blocks.length) {
         if (previous?.occupied.size)
@@ -64723,6 +64798,7 @@ function createChatAnalysisManager(deps) {
       const finalRaw = continuation ? { ...raw, illustrations: filterContinuationIllustrations2(raw.illustrations, continuation) } : raw;
       return {
         status: "settled",
+        generationId: turn.generationId,
         source: cleanReply,
         scopeKey: `stream:${turn.generationId}`,
         chatArt: turn.chatArt,
@@ -65109,7 +65185,7 @@ function createChatPipelineController(services2, engine, options = {}) {
     const jobId = `stream:${turn.generationId}`;
     const messageKey = turn.messageId ? illustrationMessageKey(toHistoryMessageId(turn.messageId, turn.swipeIndex)) : `stream:${turn.generationId}`;
     const ranged = turn.countPolicy.mode === "range";
-    const progress = turn.progress ? streamingPreviewProgress(turn.progress, ranged) : phaseProgress("waiting-chat");
+    const progress = turn.progress ? streamingPreviewProgress(turn.progress, ranged) : turn.streamGap ? { label: "Waiting for saved reply", labelKo: "저장된 응답 대기", fraction: 0.04 } : turn.streamText ? { label: "Receiving reply", labelKo: "응답 수신 중", fraction: 0.04 } : phaseProgress("waiting-chat");
     const previews2 = [...turn.previewFrames.values()].sort((a, b) => a.slotIndex - b.slotIndex);
     return {
       jobId,
@@ -66355,8 +66431,9 @@ function createChatPipelineController(services2, engine, options = {}) {
       });
       if (settled.status === "discarded")
         return;
-      if (generationId)
-        clearStreamingJob(generationId, "completed");
+      const streamId = settled.status === "settled" ? settled.generationId : generationId;
+      if (streamId)
+        clearStreamingJob(streamId, "completed");
       if (settings.illustrationSource === "chat") {
         if (settled.status === "settled") {
           adopted = true;
